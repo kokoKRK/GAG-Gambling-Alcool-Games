@@ -1,6 +1,7 @@
 import { AgeGate } from './components/AgeGate'
 import { Home } from './components/Home'
 import { Lobby } from './components/Lobby'
+import { MuteToggle } from './components/MuteToggle'
 import { RulesDrawer } from './components/RulesDrawer'
 import { SipToast } from './components/SipToast'
 import { BlackjackTable } from './components/games/BlackjackTable'
@@ -39,6 +40,7 @@ export default function App() {
           </button>
           <span className={styles.tag}>18+</span>
           <nav className={styles.nav} aria-label="Principal">
+            <MuteToggle />
             <RulesDrawer />
             <button type="button" onClick={() => usePartyStore.getState().setScreen('home')}>
               Accueil

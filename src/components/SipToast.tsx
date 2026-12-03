@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect } from 'react'
+import { playSip } from '../lib/sound'
 import { usePartyStore } from '../store/partyStore'
 import styles from './SipToast.module.css'
 
@@ -11,6 +12,7 @@ export function SipToast() {
 
   useEffect(() => {
     if (!lastPenalty) return
+    playSip()
     const t = window.setTimeout(() => clearPenalty(), 6000)
     return () => window.clearTimeout(t)
   }, [lastPenalty, clearPenalty])

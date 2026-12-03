@@ -12,6 +12,8 @@ import {
 import { usePartyStore } from '../../store/partyStore'
 import { CardView } from '../CardView'
 import { PlayerRail } from '../PlayerRail'
+import { TurnBanner } from '../TurnBanner'
+import { playDeal } from '../../lib/sound'
 import styles from './TableShared.module.css'
 
 export function PokerTable() {
@@ -62,6 +64,7 @@ export function PokerTable() {
     const started = startHand({ ...synced, phase: synced.phase === 'waiting' ? 'waiting' : 'settled' })
     setStartChips(Object.fromEntries(started.players.map((p) => [p.id, players.find((x) => x.id === p.id)?.chips ?? p.chips])))
     setRaiseTo(started.currentBet + started.minRaise)
+    playDeal()
     setTable(started)
   }
 
@@ -112,6 +115,9 @@ export function PokerTable() {
         <p className={styles.hint}>Blinds 10/20 · pots annexes · 18+</p>
       </div>
       <PlayerRail />
+      {table && table.phase !== 'waiting' && table.phase !== 'settled' && table.phase !== 'showdown' && (
+        <TurnBanner name={acting?.name} />
+      )}
 
       <div className={styles.felt}>
         <h2 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>Board</h2>

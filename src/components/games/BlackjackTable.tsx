@@ -13,6 +13,8 @@ import {
 import { usePartyStore } from '../../store/partyStore'
 import { CardView } from '../CardView'
 import { PlayerRail } from '../PlayerRail'
+import { TurnBanner } from '../TurnBanner'
+import { playDeal, playWin } from '../../lib/sound'
 import styles from './TableShared.module.css'
 
 export function BlackjackTable() {
@@ -33,11 +35,12 @@ export function BlackjackTable() {
     let next = createTable(players.map((p) => p.id))
     next = placeBets(next, betDraft)
     next = dealInitial(next)
+    playDeal()
     setTable(next)
   }
 
   function afterSettle(settled: BJ) {
-    for (const r of settled.results) {
+      for (const r of settled.results) {
       if (r.delta !== 0) {
         applyChipDelta(
           r.playerId,
@@ -47,6 +50,7 @@ export function BlackjackTable() {
             : `Blackjack ${r.outcome}`,
         )
       }
+      if (r.delta > 0) playWin()
     }
     setTable(settled)
   }
@@ -76,6 +80,7 @@ export function BlackjackTable() {
         <p className={styles.hint}>{chipsPerSip} jetons perdus ≈ 1 gorgée</p>
       </div>
       <PlayerRail />
+      {table.phase === 'playing' && <TurnBanner name={activePlayer?.name} />}
 
       <div className={styles.felt}>
         <div className={styles.handBlock}>
