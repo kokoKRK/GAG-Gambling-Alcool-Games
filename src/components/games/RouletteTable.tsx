@@ -16,6 +16,9 @@ const QUICK: { kind: BetKind; label: string; value?: number }[] = [
   { kind: 'dozen', label: 'Douz. 1', value: 1 },
   { kind: 'dozen', label: 'Douz. 2', value: 2 },
   { kind: 'dozen', label: 'Douz. 3', value: 3 },
+  { kind: 'column', label: 'Col. 1', value: 1 },
+  { kind: 'column', label: 'Col. 2', value: 2 },
+  { kind: 'column', label: 'Col. 3', value: 3 },
 ]
 
 export function RouletteTable() {

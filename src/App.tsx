@@ -56,6 +56,10 @@ export default function App() {
           {screen === 'table' && activeGame === 'blackjack' && <BlackjackTable />}
           {screen === 'table' && activeGame === 'roulette' && <RouletteTable />}
           {screen === 'table' && activeGame === 'poker' && <PokerTable />}
+          {screen === 'table' &&
+            !['blackjack', 'roulette', 'poker'].includes(activeGame) && (
+              <p style={{ padding: '2rem', textAlign: 'center' }}>Table inconnue.</p>
+            )}
         </main>
       </div>
       <SipToast />

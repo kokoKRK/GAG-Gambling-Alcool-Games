@@ -1,0 +1,28 @@
+.box {
+  margin: 2rem auto;
+  max-width: 420px;
+  text-align: center;
+  padding: 1.5rem;
+  border: 1px solid rgba(201, 162, 39, 0.2);
+  border-radius: var(--radius-md);
+  background: rgba(26, 31, 28, 0.6);
+}
+
+.box h2 {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+.box p {
+  margin: 0.5rem 0 1rem;
+  color: var(--muted);
+}
+
+.box button {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 1rem;
+  background: var(--brass);
+  color: var(--ink);
+  font-weight: 700;
+}
