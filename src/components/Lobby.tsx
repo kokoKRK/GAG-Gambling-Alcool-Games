@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { usePartyStore } from '../store/partyStore'
+import { Scoreboard } from './Scoreboard'
 import styles from './Lobby.module.css'
 
 export function Lobby() {
@@ -30,6 +31,9 @@ export function Lobby() {
         <h1>Lobby de soirée</h1>
         <p>
           Ajoute jusqu&apos;à 8 joueurs. {chipsPerSip} jetons perdus ≈ 1 gorgée. 18+ uniquement.
+        </p>
+        <p className={styles.passHint}>
+          Mode passe-téléphone : un seul appareil, chacun joue son tour à haute voix.
         </p>
       </header>
 
@@ -111,6 +115,8 @@ export function Lobby() {
           Poker (2+)
         </button>
       </div>
+
+      <Scoreboard />
     </div>
   )
 }

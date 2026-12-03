@@ -27,6 +27,11 @@
   color: var(--muted);
 }
 
+.passHint {
+  font-size: 0.9rem;
+  color: var(--brass-soft) !important;
+}
+
 .form {
   margin-top: 1.75rem;
 }
