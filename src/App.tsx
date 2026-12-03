@@ -25,6 +25,7 @@ export default function App() {
   const ensureDailyResets = usePartyStore((s) => s.ensureDailyResets)
   const setFocusPlayer = usePartyStore((s) => s.setFocusPlayer)
   const session = useAuthStore((s) => s.session)
+  const profile = useAuthStore((s) => s.profile)
   const hydrateAuth = useAuthStore((s) => s.hydrate)
 
   const focus =
@@ -40,6 +41,56 @@ export default function App() {
   useEffect(() => {
     if (!focusPlayerId && players[0]) setFocusPlayer(players[0].id)
   }, [players, focusPlayerId, setFocusPlayer])
+
+  // Aligne le joueur focus sur le profil cloud (GAG$ / skins) sans écraser une table online
+  useEffect(() => {
+    if (!profile || !session) return
+    const party = usePartyStore.getState()
+    if (party.screen === 'table') return
+    const existing = party.players.find((p) => p.id === profile.id)
+    if (!existing) {
+      if (party.players.length >= 8) return
+      usePartyStore.setState({
+        players: [
+          ...party.players,
+          {
+            id: profile.id,
+            name: profile.display_name.slice(0, 16),
+            chips: party.startingChips,
+            totalSips: 0,
+            color: '#c9a227',
+            coins: profile.coins,
+            sipBank: profile.sip_bank,
+            ownedSkins: (profile.owned_skins.length
+              ? profile.owned_skins
+              : ['felt-classic']) as import('./shop/types').SkinId[],
+            activeSkin: (profile.active_skin || 'felt-classic') as import('./shop/types').SkinId,
+            lastDailyReset: profile.last_daily_reset,
+          },
+        ],
+        focusPlayerId: profile.id,
+      })
+      return
+    }
+    usePartyStore.setState({
+      players: party.players.map((p) =>
+        p.id === profile.id
+          ? {
+              ...p,
+              name: profile.display_name.slice(0, 16),
+              coins: profile.coins,
+              sipBank: profile.sip_bank,
+              ownedSkins: (profile.owned_skins.length
+                ? profile.owned_skins
+                : p.ownedSkins) as import('./shop/types').SkinId[],
+              activeSkin: (profile.active_skin || p.activeSkin) as import('./shop/types').SkinId,
+              lastDailyReset: profile.last_daily_reset,
+            }
+          : p,
+      ),
+      focusPlayerId: party.focusPlayerId || profile.id,
+    })
+  }, [profile, session])
 
   if (!ageVerified || screen === 'age-gate') {
     return (

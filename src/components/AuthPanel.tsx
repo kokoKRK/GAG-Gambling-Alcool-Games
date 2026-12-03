@@ -14,18 +14,30 @@ export function AuthPanel() {
   const signIn = useAuthStore((s) => s.signIn)
   const signUp = useAuthStore((s) => s.signUp)
   const signOut = useAuthStore((s) => s.signOut)
+  const resetPassword = useAuthStore((s) => s.resetPassword)
 
   const [mode, setMode] = useState<'in' | 'up'>('in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resetSent, setResetSent] = useState(false)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
+    setResetSent(false)
     const ok = mode === 'in' ? await signIn(email, password) : await signUp(email, password, name)
     if (ok) setPassword('')
+    setBusy(false)
+  }
+
+  async function onReset() {
+    if (!email.trim()) return
+    setBusy(true)
+    setResetSent(false)
+    const ok = await resetPassword(email)
+    if (ok) setResetSent(true)
     setBusy(false)
   }
 
@@ -104,10 +116,25 @@ export function AuthPanel() {
               Compte créé : vérifie ton e-mail pour confirmer, puis reconnecte-toi.
             </p>
           )}
+          {resetSent && (
+            <p className={styles.muted} role="status">
+              Si un compte existe, un e-mail de réinitialisation a été envoyé.
+            </p>
+          )}
           {error && <p className={styles.err}>{error}</p>}
           <button type="submit" className={styles.btn} disabled={busy || !supabaseConfigured}>
             {busy ? '…' : mode === 'in' ? 'Entrer au salon' : 'Créer le compte'}
           </button>
+          {mode === 'in' && (
+            <button
+              type="button"
+              className={styles.link}
+              disabled={busy || !supabaseConfigured || !email.trim()}
+              onClick={() => void onReset()}
+            >
+              Mot de passe oublié
+            </button>
+          )}
         </form>
       )}
     </div>

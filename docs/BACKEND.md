@@ -1,66 +1,44 @@
 # Backend GAG — Supabase
 
+## Projet cloud (prod)
+
+- **Ref** : `iztygiookucbtpmeveic`
+- **URL API** : `https://iztygiookucbtpmeveic.supabase.co`
+- **Région** : `eu-west-1`
+- Migrations `001`–`004` appliquées (profiles, rooms, présence, `room_matches`, boutique RPC)
+- Auth : `mailer_autoconfirm` ON · site URL GitHub Pages
+- Front CI : secrets `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` sur le repo GitHub
+
 ## Pourquoi Supabase
 
 - Auth email (comptes utilisateurs)
-- PostgreSQL + RLS (sécurité au niveau lignes)
-- Realtime (présence / salons)
+- PostgreSQL + RLS
+- Realtime (présence / salons / état de table)
 - Anon key côté client uniquement (jamais la `service_role`)
 
-## Setup local automatique (recommandé pour dev)
+## Flux joueur
 
-Prérequis : **Docker Desktop** démarré.
+1. Compte → inscription / connexion
+2. **Salon en ligne** → créer ou rejoindre (code 6 caractères)
+3. Hôte lance Blackjack / Roulette / Poker
+4. État de table partagé via `room_matches` (hôte = RNG)
+5. Boutique : skins / packs gorgées via RPC `buy_skin` / `buy_sip_pack`
+
+## Setup local (Docker)
 
 ```powershell
-npm run db:start          # lance Auth + Postgres + Realtime + Studio
-# .env.local est déjà généré avec l’URL locale ; sinon :
-npx supabase status -o env
+npm run db:start
+# optionnel : écraser .env.local avec les clés locales
 npm run dev
 ```
 
-| Service | URL |
-| --- | --- |
-| API | http://127.0.0.1:54321 |
-| Studio (admin) | http://127.0.0.1:54323 |
-| Mailpit (e-mails) | http://127.0.0.1:54324 |
+## Scripts
 
-Les migrations `001`–`003` sont appliquées au `db:start` / `db:reset`.
+- `db:start` / `db:stop` / `db:status` / `db:reset`
+- Cloud : `npx supabase db push --remote --yes` (avec `SUPABASE_ACCESS_TOKEN`)
 
-Scripts npm : `db:start`, `db:stop`, `db:status`, `db:reset`.
+## Sécurité
 
-## Setup cloud (prod / multi-joueurs Internet)
-
-Impossible de créer le projet cloud **sans ton compte** (token Supabase). Une fois connecté :
-
-1. Créer un access token : https://supabase.com/dashboard/account/tokens  
-2. Dans le terminal : `$env:SUPABASE_ACCESS_TOKEN="sbp_…"` puis demander à l’agent de provisionner, **ou** :
-   ```powershell
-   npx supabase login
-   npx supabase orgs list
-   npx supabase projects create gag --org-id <ORG> --db-password <MOT_DE_PASSE> --region eu-west-1 --yes
-   npx supabase link --project-ref <REF>
-   npx supabase db push
-   ```
-3. Mettre les clés **anon** cloud dans `.env.local` / Vercel / GitHub Actions secrets.
-
-## Économie
-
-- Chaque profil : **2026 GAG$**
-- Reset via RPC `claim_daily_reset()` (migration `002`, date UTC)
-- Aucun champ d’argent réel
-
-## Salons en ligne + présence
-
-Écran **Salon en ligne** (`OnlineLobby`, store `roomStore`). Requiert Supabase + un compte connecté.
-
-- Heartbeat `bump_presence` (~25 s) ; hors ligne si > 75 s
-- Créer / rejoindre par code 6 caractères ; GAG$ personnels affichés (jamais additionnés)
-
-## Déploiement front
-
-- **GitHub Pages** : front public (déjà en ligne). Pour le cloud backend, injecter `VITE_SUPABASE_*` dans le workflow.
-- **Vercel** : optionnel (`npx vercel login` puis env `VITE_*`).
-
-## Mode dégradé
-
-Sans Docker / sans variables Supabase, le lobby **local** (passe-téléphone) reste jouable.
+- Ne jamais committer `.env.local` ni access tokens `sbp_…`
+- Tourner / révoquer tout token exposé dans un chat
+- Détails : `docs/SECURITY.md` + `docs/SECURITY_REVIEW_NOTES.md`

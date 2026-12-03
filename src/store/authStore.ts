@@ -26,6 +26,7 @@ interface AuthState {
   signIn: (email: string, password: string) => Promise<boolean>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
+  resetPassword: (email: string) => Promise<boolean>
 }
 
 const AUTH_FAIL = 'Identifiants invalides ou compte inaccessible.'
@@ -101,6 +102,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signOut: async () => {
     if (supabase) await supabase.auth.signOut()
     set({ session: null, user: null, profile: null, pendingEmailConfirm: false })
+  },
+
+  resetPassword: async (email) => {
+    if (!supabase) {
+      set({ error: 'Supabase non configuré (vars VITE_SUPABASE_*).' })
+      return false
+    }
+    set({ error: null })
+    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : undefined
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo })
+    if (error) {
+      set({ error: AUTH_FAIL })
+      return false
+    }
+    set({ error: null })
+    return true
   },
 
   refreshProfile: async () => {
