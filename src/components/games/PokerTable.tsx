@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   createPokerTable,
   evaluateHand,
@@ -7,6 +7,7 @@ import {
   playerAction,
   settleHand,
   startHand,
+  type HandResult,
   type PokerTable as PT,
 } from '../../games/poker'
 import { usePartyStore } from '../../store/partyStore'
@@ -14,6 +15,8 @@ import { CardView } from '../CardView'
 import { PlayerRail } from '../PlayerRail'
 import { TurnBanner } from '../TurnBanner'
 import { playDeal } from '../../lib/sound'
+import { useMatchSync } from '../../lib/useMatchSync'
+import { parsePokerSync, pokerMatchPhase } from '../../lib/matchSync'
 import styles from './TableShared.module.css'
 
 export function PokerTable() {
@@ -26,8 +29,81 @@ export function PokerTable() {
 
   const [table, setTable] = useState<PT | null>(null)
   const [raiseTo, setRaiseTo] = useState(40)
-  const [startChips, setStartChips] = useState<Record<string, number>>({})
   const [revealed, setRevealed] = useState(false)
+
+  // Sync en ligne : l'hôte lance la main (RNG) et règle ; chacun joue son tour.
+  const { online, isHost, myId, matchState, patch } = useMatchSync('poker')
+  const tableRef = useRef<PT | null>(null)
+  const startChipsRef = useRef<Record<string, number>>({})
+  const revRef = useRef(0)
+  const syncedRef = useRef(false)
+  const paidHand = useRef(0) // dernière main dont les gains/pertes ont déjà été appliqués
+
+  function commit(next: PT) {
+    tableRef.current = next
+    setTable(next)
+    revRef.current += 1
+    if (!online || !myId) return
+    syncedRef.current = true
+    void patch(pokerMatchPhase(next.phase), {
+      rev: revRef.current,
+      by: myId,
+      table: next,
+      startChips: startChipsRef.current,
+    })
+  }
+
+  function payout(settled: PT, result: HandResult, chipsBefore: Record<string, number>) {
+    if (paidHand.current === result.handNumber) return
+    paidHand.current = result.handNumber
+    for (const pr of result.players) {
+      const before = chipsBefore[pr.playerId] ?? 0
+      const after = settled.players.find((p) => p.id === pr.playerId)?.chips ?? before
+      const delta = after - before
+      if (delta !== 0) {
+        applyChipDelta(
+          pr.playerId,
+          delta,
+          delta < 0
+            ? `Poker — ${pr.sips || Math.max(1, Math.ceil(-delta / chipsPerSip))} gorgée(s)`
+            : 'Poker — pot remporté',
+        )
+      }
+    }
+    const acesOrBetter = result.players.some((pr) => {
+      const ev = pr.evaluation
+      if (!ev || pr.folded) return false
+      // Paire d'As (cat. 1 + kicker 14) ou toute main > paire
+      return ev.category > 1 || (ev.category === 1 && ev.tiebreakers[0] === 14)
+    })
+    resolveSideBets((b) => b.offerId === 'bet-poker-paire', acesOrBetter)
+  }
+
+  useEffect(() => {
+    if (!online) return
+    const remote = parsePokerSync(matchState)
+    if (!remote) return
+    if (remote.by === myId && syncedRef.current) return // écho de notre propre coup
+    if (remote.rev < revRef.current) return // instantané périmé
+    const first = !syncedRef.current
+    const newer = remote.rev > revRef.current
+    syncedRef.current = true
+    revRef.current = remote.rev
+    if (!first && !newer) return
+    const prev = tableRef.current
+    startChipsRef.current = remote.startChips
+    if (remote.table.phase === 'preflop' && remote.table.handNumber !== prev?.handNumber) playDeal()
+    tableRef.current = remote.table
+    setTable(remote.table)
+    setRevealed(false)
+    setRaiseTo(remote.table.currentBet + remote.table.minRaise)
+    // Main réglée par l'hôte : on applique les gains/pertes localement (pas au chargement initial)
+    if (!first && remote.table.phase === 'settled' && remote.table.lastResult) {
+      payout(remote.table, remote.table.lastResult, remote.startChips)
+    }
+  }, [online, matchState, myId])
+
+  const canAct = (playerId?: string) => !online || isHost || playerId === myId
 
   const actingId =
     table && table.currentPlayerIndex >= 0
@@ -57,7 +133,7 @@ export function PokerTable() {
   }, [table?.phase, actingId, setTurnPlayer, table])
 
   function newHand() {
-    if (players.length < 2) return
+    if (players.length < 2 || (online && !isHost)) return
     const base =
       table ??
       createPokerTable({
@@ -74,46 +150,28 @@ export function PokerTable() {
       phase: base.phase === 'waiting' || base.phase === 'settled' ? base.phase : 'settled',
     }
     const started = startHand({ ...synced, phase: synced.phase === 'waiting' ? 'waiting' : 'settled' })
-    setStartChips(Object.fromEntries(started.players.map((p) => [p.id, players.find((x) => x.id === p.id)?.chips ?? p.chips])))
+    startChipsRef.current = Object.fromEntries(
+      started.players.map((p) => [p.id, players.find((x) => x.id === p.id)?.chips ?? p.chips]),
+    )
     setRaiseTo(started.currentBet + started.minRaise)
     playDeal()
     setRevealed(false)
-    setTable(started)
+    commit(started)
   }
 
   function applySettlement(next: PT) {
     if (next.phase !== 'showdown') {
-      setTable(next)
       setRaiseTo(next.currentBet + next.minRaise)
+      commit(next)
       return
     }
     const { table: settled, result } = settleHand(next)
-    for (const pr of result.players) {
-      const before = startChips[pr.playerId] ?? 0
-      const after = settled.players.find((p) => p.id === pr.playerId)?.chips ?? before
-      const delta = after - before
-      if (delta !== 0) {
-        applyChipDelta(
-          pr.playerId,
-          delta,
-          delta < 0
-            ? `Poker — ${pr.sips || Math.max(1, Math.ceil(-delta / chipsPerSip))} gorgée(s)`
-            : 'Poker — pot remporté',
-        )
-      }
-    }
-    const acesOrBetter = result.players.some((pr) => {
-      const ev = pr.evaluation
-      if (!ev || pr.folded) return false
-      // Paire d'As (cat. 1 + kicker 14) ou toute main > paire
-      return ev.category > 1 || (ev.category === 1 && ev.tiebreakers[0] === 14)
-    })
-    resolveSideBets((b) => b.offerId === 'bet-poker-paire', acesOrBetter)
-    setTable(settled)
+    payout(settled, result, startChipsRef.current)
+    commit(settled)
   }
 
   function act(type: 'fold' | 'check' | 'call' | 'raise' | 'allin') {
-    if (!table || !actingId) return
+    if (!table || !actingId || !canAct(actingId)) return
     try {
       const next =
         type === 'raise'
@@ -166,7 +224,8 @@ export function PokerTable() {
             const show =
               table?.phase === 'showdown' ||
               table?.phase === 'settled' ||
-              (isActor && revealed)
+              (isActor && revealed) ||
+              (online && seat.id === myId) // en ligne : chacun voit toujours sa propre main
             return (
               <div
                 key={seat.id}
@@ -200,20 +259,38 @@ export function PokerTable() {
 
       <div className={styles.panel}>
         {!table || table.phase === 'waiting' || table.phase === 'settled' ? (
-          <button type="button" className={styles.primary} onClick={newHand} disabled={players.length < 2}>
-            Nouvelle main
-          </button>
+          <>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={newHand}
+              disabled={players.length < 2 || (online && !isHost)}
+            >
+              Nouvelle main
+            </button>
+            {online && !isHost && <p className={styles.hint}>Seul l’hôte lance la main.</p>}
+          </>
         ) : table.phase === 'showdown' ? (
-          <button type="button" className={styles.primary} onClick={() => applySettlement(table)}>
-            Régler la main
-          </button>
+          <>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => applySettlement(table)}
+              disabled={online && !isHost}
+            >
+              Régler la main
+            </button>
+            {online && !isHost && <p className={styles.hint}>Seul l’hôte règle la main.</p>}
+          </>
         ) : (
           <>
             <p>
               Tour de <strong>{acting?.name}</strong>
               {revealed && heroEval ? ` · ${heroEval.label}` : ''}
             </p>
-            {!revealed ? (
+            {!canAct(actingId) ? (
+              <p className={styles.hint}>En attente de {acting?.name ?? 'ce joueur'}…</p>
+            ) : !revealed ? (
               <button type="button" className={styles.primary} onClick={() => setRevealed(true)}>
                 {acting?.name} — révéler mes cartes
               </button>

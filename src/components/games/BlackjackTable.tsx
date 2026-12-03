@@ -15,6 +15,8 @@ import { CardView } from '../CardView'
 import { PlayerRail } from '../PlayerRail'
 import { TurnBanner } from '../TurnBanner'
 import { playDeal, playWin } from '../../lib/sound'
+import { useMatchSync } from '../../lib/useMatchSync'
+import { blackjackMatchPhase, parseBlackjackSync } from '../../lib/matchSync'
 import styles from './TableShared.module.css'
 
 export function BlackjackTable() {
@@ -31,6 +33,45 @@ export function BlackjackTable() {
   )
   const settledKey = useRef<string | null>(null)
 
+  // Sync en ligne : l'hôte distribue (RNG), l'état complet est partagé après chaque coup.
+  const { online, isHost, myId, matchState, patch } = useMatchSync('blackjack')
+  const tableRef = useRef(table)
+  const revRef = useRef(0)
+  const syncedRef = useRef(false)
+
+  function publish(next: BJ, bets: Record<string, number>, bump: boolean) {
+    if (bump) revRef.current += 1
+    if (!online || !myId) return
+    syncedRef.current = true
+    void patch(blackjackMatchPhase(next.phase), {
+      rev: revRef.current,
+      by: myId,
+      table: next,
+      bets,
+    })
+  }
+
+  useEffect(() => {
+    if (!online) return
+    const remote = parseBlackjackSync(matchState)
+    if (!remote) return
+    if (remote.by === myId && syncedRef.current) return // écho de notre propre coup
+    if (remote.rev < revRef.current) return // instantané périmé
+    const first = !syncedRef.current
+    const newer = remote.rev > revRef.current
+    syncedRef.current = true
+    revRef.current = remote.rev
+    setBetDraft((d) => ({ ...d, ...remote.bets }))
+    if (first || newer) {
+      if (remote.table.phase !== 'settled') settledKey.current = null
+      if (remote.table.phase === 'playing' && tableRef.current.phase !== 'playing') playDeal()
+      tableRef.current = remote.table
+      setTable(remote.table)
+    }
+  }, [online, matchState, myId])
+
+  const canAct = (seatPlayerId?: string) => !online || isHost || seatPlayerId === myId
+
   const activePlayer = players.find((p) => p.id === table.seats[table.activeSeat]?.playerId)
   const dealerScore = useMemo(() => handValue(table.dealer), [table.dealer])
   const tableSkin = activePlayer?.activeSkin ?? players[0]?.activeSkin ?? 'felt-classic'
@@ -42,21 +83,38 @@ export function BlackjackTable() {
   }, [table.phase, activePlayer?.id, setTurnPlayer])
 
   function startRound() {
+    if (online && !isHost) return
     settledKey.current = null
     let next = createTable(players.map((p) => p.id))
     next = placeBets(next, betDraft)
     next = dealInitial(next)
     playDeal()
+    tableRef.current = next
     setTable(next)
+    publish(next, betDraft, true)
   }
 
   function applyAction(action: (t: BJ) => BJ) {
-    setTable((current) => {
-      if (current.phase !== 'playing') return current
-      const next = action(current)
-      return next.phase === 'dealer' ? resolveDealer(next) : next
-    })
+    const current = tableRef.current
+    if (current.phase !== 'playing') return
+    if (!canAct(current.seats[current.activeSeat]?.playerId)) return
+    let next = action(current)
+    if (next.phase === 'dealer') next = resolveDealer(next)
+    if (next === current) return
+    tableRef.current = next
+    setTable(next)
+    publish(next, betDraft, true)
   }
+
+  function changeBet(playerId: string, value: number) {
+    const next = { ...betDraft, [playerId]: value }
+    setBetDraft(next)
+    if (online) publish(tableRef.current, next, false)
+  }
+
+  // Le raccourci clavier doit toujours voir l'état courant (en ligne comme hors ligne)
+  const actionRef = useRef(applyAction)
+  actionRef.current = applyAction
 
   useEffect(() => {
     if (table.phase !== 'settled' || table.results.length === 0) return
@@ -84,9 +142,9 @@ export function BlackjackTable() {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
       const key = e.key.toLowerCase()
-      if (key === 'h') applyAction(playerHit)
-      if (key === 's') applyAction(playerStand)
-      if (key === 'd') applyAction(playerDouble)
+      if (key === 'h') actionRef.current(playerHit)
+      if (key === 's') actionRef.current(playerStand)
+      if (key === 'd') actionRef.current(playerDouble)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -170,27 +228,49 @@ export function BlackjackTable() {
                 max={p.chips}
                 step={5}
                 value={betDraft[p.id] ?? 0}
-                onChange={(e) => setBetDraft((d) => ({ ...d, [p.id]: Number(e.target.value) }))}
+                disabled={!canAct(p.id)}
+                onChange={(e) => changeBet(p.id, Number(e.target.value))}
               />
             </label>
           ))}
-          <button type="button" className={styles.primary} onClick={startRound}>
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={startRound}
+            disabled={online && !isHost}
+          >
             Distribuer
           </button>
+          {online && !isHost && <p className={styles.hint}>Seul l’hôte distribue les cartes.</p>}
         </div>
       ) : table.phase === 'playing' ? (
         <div className={styles.panel}>
           <p>
             Tour de <strong>{activePlayer?.name}</strong>
           </p>
+          {online && !canAct(activePlayer?.id) && (
+            <p className={styles.hint}>En attente de {activePlayer?.name ?? 'ce joueur'}…</p>
+          )}
           <div className={styles.actions}>
-            <button type="button" onClick={() => applyAction(playerHit)}>
+            <button
+              type="button"
+              disabled={!canAct(activePlayer?.id)}
+              onClick={() => applyAction(playerHit)}
+            >
               Tirer (H)
             </button>
-            <button type="button" onClick={() => applyAction(playerStand)}>
+            <button
+              type="button"
+              disabled={!canAct(activePlayer?.id)}
+              onClick={() => applyAction(playerStand)}
+            >
               Rester (S)
             </button>
-            <button type="button" onClick={() => applyAction(playerDouble)}>
+            <button
+              type="button"
+              disabled={!canAct(activePlayer?.id)}
+              onClick={() => applyAction(playerDouble)}
+            >
               Doubler (D)
             </button>
             <button
