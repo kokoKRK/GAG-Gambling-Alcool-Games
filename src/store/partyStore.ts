@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { applyDailyReset, DAILY_COINS, todayLocalISO } from '../lib/economy'
 import { STARTING_COINS } from '../shop/catalog'
 import type { SkinId } from '../shop/types'
 
@@ -17,6 +18,8 @@ export interface Player {
   sipBank: number
   ownedSkins: SkinId[]
   activeSkin: SkinId
+  /** Date ISO locale YYYY-MM-DD du dernier reset GAG$ */
+  lastDailyReset: string
 }
 
 export interface SipEvent {
@@ -34,7 +37,7 @@ export interface ActiveSideBet {
   payout: number
 }
 
-export type Screen = 'age-gate' | 'home' | 'lobby' | 'table' | 'shop'
+export type Screen = 'age-gate' | 'home' | 'lobby' | 'table' | 'shop' | 'auth'
 
 interface PartyState {
   ageVerified: boolean
@@ -48,10 +51,14 @@ interface PartyState {
   sipHistory: SipEvent[]
   activeBets: ActiveSideBet[]
   turnPlayerId: string | null
+  /** Joueur dont on affiche le portefeuille perso dans la barre */
+  focusPlayerId: string | null
   verifyAge: () => void
   setScreen: (screen: Screen) => void
   setActiveGame: (game: GameId) => void
   setTurnPlayer: (id: string | null) => void
+  setFocusPlayer: (id: string | null) => void
+  ensureDailyResets: () => void
   addPlayer: (name: string) => void
   removePlayer: (id: string) => void
   resetBankrolls: () => void
@@ -78,7 +85,7 @@ function uid() {
 }
 
 function migratePlayer(p: Partial<Player> & { id: string; name: string }): Player {
-  return {
+  const base: Player = {
     id: p.id,
     name: p.name,
     chips: p.chips ?? 500,
@@ -88,7 +95,9 @@ function migratePlayer(p: Partial<Player> & { id: string; name: string }): Playe
     sipBank: p.sipBank ?? 0,
     ownedSkins: p.ownedSkins?.length ? p.ownedSkins : ['felt-classic'],
     activeSkin: p.activeSkin ?? 'felt-classic',
+    lastDailyReset: p.lastDailyReset ?? todayLocalISO(),
   }
+  return applyDailyReset(base)
 }
 
 export const usePartyStore = create<PartyState>()(
@@ -105,6 +114,7 @@ export const usePartyStore = create<PartyState>()(
       sipHistory: [],
       activeBets: [],
       turnPlayerId: null,
+      focusPlayerId: null,
 
       verifyAge: () => set({ ageVerified: true, screen: 'home' }),
       setScreen: (screen) => set({ screen }),
@@ -114,28 +124,34 @@ export const usePartyStore = create<PartyState>()(
           screen: game === 'lobby' ? 'lobby' : game === 'shop' ? 'shop' : 'table',
         }),
       setTurnPlayer: (id) => set({ turnPlayerId: id }),
+      setFocusPlayer: (id) => set({ focusPlayerId: id }),
+
+      ensureDailyResets: () => {
+        const players = get().players.map((p) => applyDailyReset(p))
+        set({ players })
+      },
 
       addPlayer: (name) => {
         const trimmed = name.trim().slice(0, 16)
         if (!trimmed) return
-        const { players, startingChips } = get()
+        const { players, startingChips, focusPlayerId } = get()
         if (players.length >= 8) return
         if (players.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) return
+        const np = migratePlayer({
+          id: uid(),
+          name: trimmed,
+          chips: startingChips,
+          totalSips: 0,
+          color: PLAYER_COLORS[players.length % PLAYER_COLORS.length],
+          coins: DAILY_COINS,
+          sipBank: 0,
+          ownedSkins: ['felt-classic'],
+          activeSkin: 'felt-classic',
+          lastDailyReset: todayLocalISO(),
+        })
         set({
-          players: [
-            ...players,
-            migratePlayer({
-              id: uid(),
-              name: trimmed,
-              chips: startingChips,
-              totalSips: 0,
-              color: PLAYER_COLORS[players.length % PLAYER_COLORS.length],
-              coins: STARTING_COINS,
-              sipBank: 0,
-              ownedSkins: ['felt-classic'],
-              activeSkin: 'felt-classic',
-            }),
-          ],
+          players: [...players, np],
+          focusPlayerId: focusPlayerId ?? np.id,
         })
       },
 
@@ -152,8 +168,9 @@ export const usePartyStore = create<PartyState>()(
             ...p,
             chips: startingChips,
             totalSips: 0,
-            coins: STARTING_COINS,
+            coins: DAILY_COINS,
             sipBank: 0,
+            lastDailyReset: todayLocalISO(),
           })),
           lastPenalty: null,
           penaltyQueue: [],

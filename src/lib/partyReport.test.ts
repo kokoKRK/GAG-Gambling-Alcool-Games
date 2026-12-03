@@ -15,6 +15,7 @@ describe('buildPartyReport', () => {
           sipBank: 0,
           ownedSkins: ['felt-classic'],
           activeSkin: 'felt-classic',
+          lastDailyReset: '2026-12-03',
         },
       ],
       [{ id: 'e1', at: Date.now(), playerId: '1', sips: 2, reason: 'Blackjack' }],

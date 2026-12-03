@@ -23,8 +23,8 @@ export const CURRENCY_NAME: CurrencyCode = 'GAG$'
 export const CURRENCY_LABEL = 'GAG$ (monnaie virtuelle, sans valeur réelle)'
 /** Alias court utilisé par l'UI (`{CURRENCY}`). */
 export const CURRENCY: CurrencyCode = CURRENCY_NAME
-/** Solde de départ offert à chaque nouveau joueur. */
-export const STARTING_BALANCE = 500
+/** Solde quotidien (reset minuit local) — aussi solde de départ. */
+export const STARTING_BALANCE = 2026
 /** Alias utilisé par `partyStore`. */
 export const STARTING_COINS = STARTING_BALANCE
 export const DEFAULT_SKIN_ID = 'felt-classic'

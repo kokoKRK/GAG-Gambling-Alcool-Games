@@ -1,3 +1,12 @@
+.casinoRoot {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -20%, rgba(107, 30, 42, 0.45), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 100%, rgba(11, 61, 46, 0.55), transparent 50%),
+    radial-gradient(circle at 10% 60%, rgba(201, 162, 39, 0.07), transparent 40%),
+    #050806;
+}
+
 .skip {
   position: absolute;
   left: -999px;
@@ -17,17 +26,24 @@
   min-height: calc(100vh - 3rem);
 }
 
+.main {
+  position: relative;
+}
+
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.85rem 1.25rem;
-  border-bottom: 1px solid rgba(201, 162, 39, 0.18);
-  background: rgba(10, 10, 11, 0.72);
-  backdrop-filter: blur(10px);
+  gap: 0.65rem;
+  padding: 0.75rem 1.1rem;
+  border-bottom: 1px solid rgba(201, 162, 39, 0.22);
+  background:
+    linear-gradient(180deg, rgba(18, 22, 20, 0.92), rgba(8, 10, 9, 0.88));
+  backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
   z-index: 20;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
 }
 
 .logo {
@@ -35,10 +51,11 @@
   background: transparent;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   color: var(--brass);
   letter-spacing: -0.03em;
   padding: 0;
+  text-shadow: 0 0 24px rgba(201, 162, 39, 0.25);
 }
 
 .tag {
@@ -51,26 +68,54 @@
 }
 
 .wallet {
-  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--brass);
-  border: 1px solid rgba(201, 162, 39, 0.35);
+  border: 1px solid rgba(201, 162, 39, 0.4);
   border-radius: 999px;
-  padding: 0.25rem 0.65rem;
+  padding: 0.2rem 0.35rem 0.2rem 0.65rem;
+  background: rgba(11, 61, 46, 0.35);
+}
+
+.walletName {
+  max-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet select {
+  border: none;
+  background: transparent;
+  color: var(--ivory);
+  font-weight: 600;
+  font-size: 0.78rem;
+  max-width: 11rem;
+  cursor: pointer;
+}
+
+.walletMuted {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .nav {
   margin-left: auto;
   display: flex;
-  gap: 0.35rem;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .nav button {
   border: none;
   background: transparent;
   color: var(--muted);
-  padding: 0.4rem 0.65rem;
+  padding: 0.4rem 0.55rem;
   border-radius: var(--radius-sm);
+  font-size: 0.88rem;
 }
 
 .nav button:hover {
@@ -84,4 +129,11 @@
   font-size: 0.78rem;
   color: var(--muted);
   border-top: 1px solid rgba(242, 232, 213, 0.06);
+}
+
+@media (max-width: 720px) {
+  .nav {
+    width: 100%;
+    margin-left: 0;
+  }
 }

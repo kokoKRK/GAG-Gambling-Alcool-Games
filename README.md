@@ -1,47 +1,43 @@
 # GAG — Gambling Alcool Games
 
-Jeu de soirée en ligne qui mélange **casino** (blackjack, roulette, poker) et **alcool** (gorgées).
+Jeu de soirée **casino + alcool** (blackjack, roulette, poker).  
+**18+ uniquement.** Aucun argent réel.
 
-> **18+ uniquement.** Aucun argent réel. Jetons virtuels uniquement. Buvez responsablement.
+## Démo
 
-## Démo en ligne
-
-**https://kokokrk.github.io/GAG-Gambling-Alcool-Games/**
-
-Déployée automatiquement via GitHub Actions à chaque push sur `main`
-(réglage requis : *Settings → Pages → Source : GitHub Actions*).
+- GitHub Pages : https://kokokrk.github.io/GAG-Gambling-Alcool-Games/
+- Backend recommandé : **Supabase** (Auth + Postgres + Realtime) — voir [`docs/BACKEND.md`](docs/BACKEND.md)
+- Front prod conseillé : **Vercel** (env `VITE_SUPABASE_*`)
 
 ## Lancer
 
 ```bash
 npm install
+cp .env.example .env.local   # optionnel : comptes en ligne
 npm run dev
 ```
 
-Build production :
+## Économie GAG$
 
-```bash
-npm run build
-npm run preview
-```
+- Solde **personnel** par joueur / compte : **2026 GAG$**
+- Reset **1× / jour à minuit** (heure locale)
+- Boutique : skins, gorgées à offrir, paris, boosts
+- La barre du haut montre le portefeuille du joueur sélectionné (pas un total)
 
 ## Parcours
 
-1. **Age gate** — confirmation 18+
-2. **Lobby** — jusqu’à 8 joueurs, jetons de départ
-3. **Tables** — Blackjack · Roulette européenne · Poker Hold’em simplifié
-4. **Pénalités** — jetons perdus → gorgées (défaut : 25 jetons ≈ 1 gorgée)
+1. Age gate 18+
+2. Lobby local et/ou **Connexion** compte
+3. Tables (roulette type tapis EU + jetons colorés par joueur)
+4. Boutique GAG$
 
 ## Stack
 
-Vite · React · TypeScript · Zustand · Framer Motion
+Vite · React · TypeScript · Zustand · Framer Motion · Supabase
 
-## Documentation
+## Docs
 
-- [`docs/JOURNAL.md`](docs/JOURNAL.md) — journal d’itérations
-- [`docs/REGLES.md`](docs/REGLES.md) — règles maison
-- [`LEGAL.md`](LEGAL.md) — avertissements légaux / responsabilité
-
-## Licence
-
-Projet privé / usage festif entre majeurs. Pas un opérateur de jeux d’argent.
+- [`docs/BACKEND.md`](docs/BACKEND.md)
+- [`docs/SECURITY.md`](docs/SECURITY.md)
+- [`docs/REGLES.md`](docs/REGLES.md)
+- [`LEGAL.md`](LEGAL.md)
