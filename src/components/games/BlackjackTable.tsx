@@ -55,33 +55,41 @@ export function BlackjackTable() {
     setTable(settled)
   }
 
-  function finishIfDealer(next: BJ) {
-    if (next.phase === 'dealer') afterSettle(resolveDealer(next))
-    else setTable(next)
+  function applyAction(action: (t: BJ) => BJ) {
+    setTable((current) => {
+      if (current.phase !== 'playing') return current
+      const next = action(current)
+      if (next.phase === 'dealer') {
+        const settled = resolveDealer(next)
+        // Différer les effets de bord hors du setState
+        queueMicrotask(() => afterSettle(settled))
+        return settled
+      }
+      return next
+    })
   }
 
   function onHit() {
-    finishIfDealer(playerHit(table))
+    applyAction(playerHit)
   }
   function onStand() {
-    finishIfDealer(playerStand(table))
+    applyAction(playerStand)
   }
   function onDouble() {
-    finishIfDealer(playerDouble(table))
+    applyAction(playerDouble)
   }
 
   useEffect(() => {
-    if (table.phase !== 'playing') return
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
       const key = e.key.toLowerCase()
-      if (key === 'h') finishIfDealer(playerHit(table))
-      if (key === 's') finishIfDealer(playerStand(table))
-      if (key === 'd') finishIfDealer(playerDouble(table))
+      if (key === 'h') applyAction(playerHit)
+      if (key === 's') applyAction(playerStand)
+      if (key === 'd') applyAction(playerDouble)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [table])
+  }, [players, chipsPerSip])
 
   return (
     <div className={styles.wrap}>
