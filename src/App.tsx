@@ -4,6 +4,7 @@ import { AuthPanel } from './components/AuthPanel'
 import { Home } from './components/Home'
 import { Lobby } from './components/Lobby'
 import { MuteToggle } from './components/MuteToggle'
+import { OnlineLobby } from './components/OnlineLobby'
 import { RulesDrawer } from './components/RulesDrawer'
 import { Shop } from './components/Shop'
 import { SipToast } from './components/SipToast'
@@ -91,6 +92,9 @@ export default function App() {
             <button type="button" onClick={() => usePartyStore.getState().setScreen('lobby')}>
               Lobby
             </button>
+            <button type="button" onClick={() => usePartyStore.getState().setScreen('online')}>
+              Salon en ligne
+            </button>
             <button type="button" onClick={() => usePartyStore.getState().setActiveGame('shop')}>
               Boutique
             </button>
@@ -102,6 +106,7 @@ export default function App() {
         <main id="main" className={styles.main}>
           {screen === 'home' && <Home />}
           {screen === 'lobby' && <Lobby />}
+          {screen === 'online' && <OnlineLobby />}
           {screen === 'shop' && <Shop />}
           {screen === 'auth' && <AuthPanel />}
           {screen === 'table' && activeGame === 'blackjack' && <BlackjackTable />}

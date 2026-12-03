@@ -37,7 +37,7 @@ export interface ActiveSideBet {
   payout: number
 }
 
-export type Screen = 'age-gate' | 'home' | 'lobby' | 'table' | 'shop' | 'auth'
+export type Screen = 'age-gate' | 'home' | 'lobby' | 'table' | 'shop' | 'auth' | 'online'
 
 interface PartyState {
   ageVerified: boolean
