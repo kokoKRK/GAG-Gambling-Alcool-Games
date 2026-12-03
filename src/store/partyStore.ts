@@ -108,7 +108,7 @@ export const usePartyStore = create<PartyState>()(
 
       applyChipDelta: (playerId, delta, reason = 'Résultat de manche') => {
         const state = get()
-        let newPenalty: PartyState['lastPenalty'] = null
+        let penalty: { playerId: string; sips: number; reason: string } | undefined
         const players = state.players.map((p) => {
           if (p.id !== playerId) return p
           const lost = delta < 0 ? Math.min(p.chips, -delta) : 0
@@ -117,12 +117,12 @@ export const usePartyStore = create<PartyState>()(
           if (lost > 0) {
             const sips = Math.max(1, Math.ceil(lost / state.chipsPerSip))
             totalSips += sips
-            newPenalty = { playerId, sips, reason }
+            penalty = { playerId, sips, reason }
           }
           return { ...p, chips: nextChips, totalSips }
         })
 
-        if (!newPenalty) {
+        if (!penalty) {
           set({ players })
           return
         }
@@ -130,16 +130,16 @@ export const usePartyStore = create<PartyState>()(
         const historyEntry: SipEvent = {
           id: uid(),
           at: Date.now(),
-          playerId: newPenalty.playerId,
-          sips: newPenalty.sips,
-          reason: newPenalty.reason,
+          playerId: penalty.playerId,
+          sips: penalty.sips,
+          reason: penalty.reason,
         }
         const sipHistory = [historyEntry, ...state.sipHistory].slice(0, 40)
 
         if (!state.lastPenalty) {
-          set({ players, lastPenalty: newPenalty, penaltyQueue: state.penaltyQueue, sipHistory })
+          set({ players, lastPenalty: penalty, penaltyQueue: state.penaltyQueue, sipHistory })
         } else {
-          set({ players, penaltyQueue: [...state.penaltyQueue, newPenalty], sipHistory })
+          set({ players, penaltyQueue: [...state.penaltyQueue, penalty], sipHistory })
         }
       },
 
