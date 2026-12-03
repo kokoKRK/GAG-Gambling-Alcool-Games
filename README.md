@@ -4,6 +4,13 @@ Jeu de soirée en ligne qui mélange **casino** (blackjack, roulette, poker) et 
 
 > **18+ uniquement.** Aucun argent réel. Jetons virtuels uniquement. Buvez responsablement.
 
+## Démo en ligne
+
+**https://kokokrk.github.io/GAG-Gambling-Alcool-Games/**
+
+Déployée automatiquement via GitHub Actions à chaque push sur `main`
+(réglage requis : *Settings → Pages → Source : GitHub Actions*).
+
 ## Lancer
 
 ```bash
