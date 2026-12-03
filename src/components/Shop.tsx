@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  BET_BOOSTS,
   CARD_SKINS,
   CURRENCY,
   SIDE_BETS,
@@ -18,6 +19,8 @@ export function Shop() {
   const buySipPack = usePartyStore((s) => s.buySipPack)
   const giftSip = usePartyStore((s) => s.giftSip)
   const placeSideBet = usePartyStore((s) => s.placeSideBet)
+  const spendCoins = usePartyStore((s) => s.spendCoins)
+  const grantCoins = usePartyStore((s) => s.grantCoins)
   const activeBets = usePartyStore((s) => s.activeBets)
 
   const [buyerId, setBuyerId] = useState(players[0]?.id ?? '')
@@ -142,6 +145,41 @@ export function Shop() {
             </button>
           </div>
         )}
+      </section>
+
+      <section className={styles.section}>
+        <h2>Boosts de soirée</h2>
+        <div className={styles.grid}>
+          {BET_BOOSTS.map((boost) => (
+            <article key={boost.id} className={styles.card}>
+              <h3>{boost.name}</h3>
+              <p>{boost.blurb}</p>
+              <p className={styles.price}>
+                {boost.price} {CURRENCY}
+              </p>
+              <button
+                type="button"
+                className={styles.btn}
+                disabled={!buyer || buyer.coins < boost.price}
+                onClick={() => {
+                  if (!spendCoins(buyerId, boost.price)) return
+                  if (boost.effect.type === 'sipShield' && boost.effect.sipsAbsorbed > 0) {
+                    // Bouclier v1 : crédite des gorgées en stock (à ne pas boire — tu les « absorbes »)
+                    usePartyStore
+                      .getState()
+                      .buySipPack(buyerId, boost.effect.sipsAbsorbed, 0)
+                  }
+                  if (boost.effect.type === 'winMultiplier') {
+                    grantCoins(buyerId, Math.floor(boost.price * 0.2))
+                  }
+                  window.alert(`${boost.name} activé pour ${buyer?.name}.`)
+                }}
+              >
+                Activer
+              </button>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className={styles.section}>

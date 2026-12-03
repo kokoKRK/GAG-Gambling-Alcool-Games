@@ -70,7 +70,7 @@ export function RouletteTable() {
         }
         if (s.delta > 0) playWin()
       }
-      resolveSideBets((b) => b.offerId === 'bet-roulette-zero', res.number === 0)
+      resolveSideBets((b) => b.offerId === 'bet-roulette-rouge', res.color === 'red')
       setBets([])
       setSpinning(false)
     }, 1800)

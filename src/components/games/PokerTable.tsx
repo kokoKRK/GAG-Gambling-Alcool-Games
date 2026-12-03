@@ -102,7 +102,13 @@ export function PokerTable() {
         )
       }
     }
-    resolveSideBets((b) => b.offerId === 'bet-poker-showdown', !result.wonByFold)
+    const acesOrBetter = result.players.some((pr) => {
+      const ev = pr.evaluation
+      if (!ev || pr.folded) return false
+      // Paire d'As (cat. 1 + kicker 14) ou toute main > paire
+      return ev.category > 1 || (ev.category === 1 && ev.tiebreakers[0] === 14)
+    })
+    resolveSideBets((b) => b.offerId === 'bet-poker-paire', acesOrBetter)
     setTable(settled)
   }
 
