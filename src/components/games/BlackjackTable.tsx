@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   createTable,
   dealInitial,
@@ -27,11 +27,13 @@ export function BlackjackTable() {
   const [betDraft, setBetDraft] = useState<Record<string, number>>(() =>
     Object.fromEntries(players.map((p) => [p.id, 25])),
   )
+  const settledKey = useRef<string | null>(null)
 
   const activePlayer = players.find((p) => p.id === table.seats[table.activeSeat]?.playerId)
   const dealerScore = useMemo(() => handValue(table.dealer), [table.dealer])
 
   function startRound() {
+    settledKey.current = null
     let next = createTable(players.map((p) => p.id))
     next = placeBets(next, betDraft)
     next = dealInitial(next)
@@ -39,8 +41,20 @@ export function BlackjackTable() {
     setTable(next)
   }
 
-  function afterSettle(settled: BJ) {
-      for (const r of settled.results) {
+  function applyAction(action: (t: BJ) => BJ) {
+    setTable((current) => {
+      if (current.phase !== 'playing') return current
+      const next = action(current)
+      return next.phase === 'dealer' ? resolveDealer(next) : next
+    })
+  }
+
+  useEffect(() => {
+    if (table.phase !== 'settled' || table.results.length === 0) return
+    const key = table.results.map((r) => `${r.playerId}:${r.delta}:${r.outcome}`).join('|')
+    if (settledKey.current === key) return
+    settledKey.current = key
+    for (const r of table.results) {
       if (r.delta !== 0) {
         applyChipDelta(
           r.playerId,
@@ -52,32 +66,7 @@ export function BlackjackTable() {
       }
       if (r.delta > 0) playWin()
     }
-    setTable(settled)
-  }
-
-  function applyAction(action: (t: BJ) => BJ) {
-    setTable((current) => {
-      if (current.phase !== 'playing') return current
-      const next = action(current)
-      if (next.phase === 'dealer') {
-        const settled = resolveDealer(next)
-        // Différer les effets de bord hors du setState
-        queueMicrotask(() => afterSettle(settled))
-        return settled
-      }
-      return next
-    })
-  }
-
-  function onHit() {
-    applyAction(playerHit)
-  }
-  function onStand() {
-    applyAction(playerStand)
-  }
-  function onDouble() {
-    applyAction(playerDouble)
-  }
+  }, [table, applyChipDelta])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,7 +78,7 @@ export function BlackjackTable() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [players, chipsPerSip])
+  }, [])
 
   return (
     <div className={styles.wrap}>
@@ -105,7 +94,10 @@ export function BlackjackTable() {
 
       <div className={styles.felt}>
         <div className={styles.handBlock}>
-          <h2>Croupier {table.phase !== 'betting' && table.phase !== 'playing' ? `(${dealerScore.total})` : ''}</h2>
+          <h2>
+            Croupier{' '}
+            {table.phase !== 'betting' && table.phase !== 'playing' ? `(${dealerScore.total})` : ''}
+          </h2>
           <div className={styles.cards}>
             {table.dealer.map((c, i) => (
               <CardView key={`d-${i}`} card={c} hidden={table.phase === 'playing' && i === 1} />
@@ -130,7 +122,12 @@ export function BlackjackTable() {
                     <CardView key={`${seat.playerId}-${i}`} card={c} small />
                   ))}
                 </div>
-                {seat.hand.length > 0 && <span>{hv.total}{seat.busted ? ' BUST' : ''}</span>}
+                {seat.hand.length > 0 && (
+                  <span>
+                    {hv.total}
+                    {seat.busted ? ' BUST' : ''}
+                  </span>
+                )}
               </div>
             )
           })}
@@ -148,9 +145,7 @@ export function BlackjackTable() {
                 max={p.chips}
                 step={5}
                 value={betDraft[p.id] ?? 0}
-                onChange={(e) =>
-                  setBetDraft((d) => ({ ...d, [p.id]: Number(e.target.value) }))
-                }
+                onChange={(e) => setBetDraft((d) => ({ ...d, [p.id]: Number(e.target.value) }))}
               />
             </label>
           ))}
@@ -164,13 +159,13 @@ export function BlackjackTable() {
             Tour de <strong>{activePlayer?.name}</strong>
           </p>
           <div className={styles.actions}>
-            <button type="button" onClick={onHit}>
+            <button type="button" onClick={() => applyAction(playerHit)}>
               Tirer (H)
             </button>
-            <button type="button" onClick={onStand}>
+            <button type="button" onClick={() => applyAction(playerStand)}>
               Rester (S)
             </button>
-            <button type="button" onClick={onDouble}>
+            <button type="button" onClick={() => applyAction(playerDouble)}>
               Doubler (D)
             </button>
             <button
