@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   createTable,
   dealInitial,
@@ -69,6 +69,19 @@ export function BlackjackTable() {
   function onDouble() {
     finishIfDealer(playerDouble(table))
   }
+
+  useEffect(() => {
+    if (table.phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      const key = e.key.toLowerCase()
+      if (key === 'h') finishIfDealer(playerHit(table))
+      if (key === 's') finishIfDealer(playerStand(table))
+      if (key === 'd') finishIfDealer(playerDouble(table))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [table])
 
   return (
     <div className={styles.wrap}>
@@ -144,13 +157,13 @@ export function BlackjackTable() {
           </p>
           <div className={styles.actions}>
             <button type="button" onClick={onHit}>
-              Tirer
+              Tirer (H)
             </button>
             <button type="button" onClick={onStand}>
-              Rester
+              Rester (S)
             </button>
             <button type="button" onClick={onDouble}>
-              Doubler
+              Doubler (D)
             </button>
             <button
               type="button"
