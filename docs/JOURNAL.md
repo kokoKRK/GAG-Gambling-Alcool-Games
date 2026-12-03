@@ -74,3 +74,10 @@
 - Workflow `.github/workflows/deploy.yml`
 - Doc `ARCHITECTURE.md`
 - Animation cartes + base Vite conditionnelle (local vs Pages)
+- Site live : https://kokokrk.github.io/GAG-Gambling-Alcool-Games/
+- Repo rendu **public** (Pages Free)
+
+### 2026-12-03 — Polish #4
+
+- MuteToggle + sons Web Audio (deal / gorgée / win)
+- TurnBanner « passe le téléphone » (blackjack & poker)

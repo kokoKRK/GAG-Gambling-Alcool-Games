@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { betId, colorOf, settleBets, spin, type BetKind, type RouletteBet } from '../../games/roulette'
 import { usePartyStore } from '../../store/partyStore'
+import { playDeal, playWin } from '../../lib/sound'
 import { PlayerRail } from '../PlayerRail'
 import styles from './TableShared.module.css'
 import local from './RouletteTable.module.css'
@@ -42,6 +43,7 @@ export function RouletteTable() {
     if (!bets.length || spinning) return
     setSpinning(true)
     setResult(null)
+    playDeal()
     window.setTimeout(() => {
       const res = spin()
       setResult(res)
@@ -54,6 +56,7 @@ export function RouletteTable() {
             s.delta < 0 ? `Roulette — bois ${s.sips} gorgée(s)` : 'Roulette gagnée',
           )
         }
+        if (s.delta > 0) playWin()
       }
       setBets([])
       setSpinning(false)
