@@ -56,12 +56,21 @@
 - [x] Toast gorgées en file d’attente
 - [x] Tests moteurs Vitest (blackjack / roulette / sips)
 - [x] Poker branché sur moteur avancé (pots / actions légales)
-- [ ] Deploy GitHub Pages / Vercel
-- [ ] Mode “passe-téléphone” plus explicite
-- [ ] Sons optionnels / animations cartes
+- [x] Deploy GitHub Pages (Actions)
+- [x] Mode “passe-téléphone” explicite + classement
+- [x] Animation deal des cartes
+- [ ] Sons optionnels
+- [ ] Multijoueur réseau (v2)
 
 ### 2026-12-03 — Polish #2
 
 - File de pénalités (plus de toast écrasé)
 - Drawer règles + auto-dismiss toast 6s
 - Smoke browser : age gate → lobby → blackjack → gorgées OK
+
+### 2026-12-03 — Polish #3
+
+- Scoreboard lobby
+- Workflow `.github/workflows/deploy.yml`
+- Doc `ARCHITECTURE.md`
+- Animation cartes + base Vite conditionnelle (local vs Pages)
