@@ -47,6 +47,9 @@ export function Home() {
           <button type="button" className={styles.primary} onClick={() => setScreen('lobby')}>
             {players.length ? `Lobby (${players.length})` : 'Préparer la soirée'}
           </button>
+          <button type="button" className={styles.secondary} onClick={() => setActiveGame('shop')}>
+            Boutique GAG$
+          </button>
           <span className={styles.pill}>Aucun argent réel</span>
         </div>
       </header>

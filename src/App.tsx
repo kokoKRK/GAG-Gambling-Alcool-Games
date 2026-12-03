@@ -3,10 +3,12 @@ import { Home } from './components/Home'
 import { Lobby } from './components/Lobby'
 import { MuteToggle } from './components/MuteToggle'
 import { RulesDrawer } from './components/RulesDrawer'
+import { Shop } from './components/Shop'
 import { SipToast } from './components/SipToast'
 import { BlackjackTable } from './components/games/BlackjackTable'
 import { PokerTable } from './components/games/PokerTable'
 import { RouletteTable } from './components/games/RouletteTable'
+import { CURRENCY } from './shop/catalog'
 import { usePartyStore } from './store/partyStore'
 import styles from './App.module.css'
 
@@ -14,6 +16,8 @@ export default function App() {
   const ageVerified = usePartyStore((s) => s.ageVerified)
   const screen = usePartyStore((s) => s.screen)
   const activeGame = usePartyStore((s) => s.activeGame)
+  const players = usePartyStore((s) => s.players)
+  const wallet = players.reduce((s, p) => s + p.coins, 0)
 
   if (!ageVerified || screen === 'age-gate') {
     return (
@@ -39,6 +43,9 @@ export default function App() {
             GAG
           </button>
           <span className={styles.tag}>18+</span>
+          <span className={styles.wallet} title="Cagnotte boutique virtuelle">
+            {wallet} {CURRENCY}
+          </span>
           <nav className={styles.nav} aria-label="Principal">
             <MuteToggle />
             <RulesDrawer />
@@ -48,24 +55,23 @@ export default function App() {
             <button type="button" onClick={() => usePartyStore.getState().setScreen('lobby')}>
               Lobby
             </button>
+            <button type="button" onClick={() => usePartyStore.getState().setActiveGame('shop')}>
+              Boutique
+            </button>
           </nav>
         </header>
         <main id="main">
           {screen === 'home' && <Home />}
           {screen === 'lobby' && <Lobby />}
+          {screen === 'shop' && <Shop />}
           {screen === 'table' && activeGame === 'blackjack' && <BlackjackTable />}
           {screen === 'table' && activeGame === 'roulette' && <RouletteTable />}
           {screen === 'table' && activeGame === 'poker' && <PokerTable />}
-          {screen === 'table' &&
-            !['blackjack', 'roulette', 'poker'].includes(activeGame) && (
-              <p style={{ padding: '2rem', textAlign: 'center' }}>Table inconnue.</p>
-            )}
         </main>
       </div>
       <SipToast />
       <footer className={styles.footer}>
-        GAG (Gambling Alcool Games) — réservé aux 18 ans et plus. Buvez responsablement. Aucune mise
-        d&apos;argent réel.
+        GAG — 18+. Jetons et {CURRENCY} virtuels uniquement. Buvez responsablement.
       </footer>
     </>
   )

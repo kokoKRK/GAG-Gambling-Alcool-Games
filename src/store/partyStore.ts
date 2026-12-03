@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { STARTING_COINS } from '../shop/catalog'
+import type { SkinId } from '../shop/types'
 
-export type GameId = 'lobby' | 'blackjack' | 'roulette' | 'poker'
+export type GameId = 'lobby' | 'blackjack' | 'roulette' | 'poker' | 'shop'
 
 export interface Player {
   id: string
@@ -9,6 +11,12 @@ export interface Player {
   chips: number
   totalSips: number
   color: string
+  /** Monnaie boutique virtuelle */
+  coins: number
+  /** Gorgées achetées à redistribuer */
+  sipBank: number
+  ownedSkins: SkinId[]
+  activeSkin: SkinId
 }
 
 export interface SipEvent {
@@ -19,7 +27,14 @@ export interface SipEvent {
   reason: string
 }
 
-export type Screen = 'age-gate' | 'home' | 'lobby' | 'table'
+export interface ActiveSideBet {
+  offerId: string
+  playerId: string
+  stake: number
+  payout: number
+}
+
+export type Screen = 'age-gate' | 'home' | 'lobby' | 'table' | 'shop'
 
 interface PartyState {
   ageVerified: boolean
@@ -31,9 +46,12 @@ interface PartyState {
   lastPenalty: { playerId: string; sips: number; reason: string } | null
   penaltyQueue: { playerId: string; sips: number; reason: string }[]
   sipHistory: SipEvent[]
+  activeBets: ActiveSideBet[]
+  turnPlayerId: string | null
   verifyAge: () => void
   setScreen: (screen: Screen) => void
   setActiveGame: (game: GameId) => void
+  setTurnPlayer: (id: string | null) => void
   addPlayer: (name: string) => void
   removePlayer: (id: string) => void
   resetBankrolls: () => void
@@ -42,12 +60,35 @@ interface PartyState {
   setStartingChips: (n: number) => void
   setChipsPerSip: (n: number) => void
   clearSipHistory: () => void
+  grantCoins: (playerId: string, amount: number) => void
+  spendCoins: (playerId: string, amount: number) => boolean
+  buySkin: (playerId: string, skinId: SkinId, price: number) => boolean
+  setActiveSkin: (playerId: string, skinId: SkinId) => void
+  buySipPack: (playerId: string, sips: number, price: number) => boolean
+  giftSip: (fromId: string, toId: string, sips?: number) => boolean
+  placeSideBet: (playerId: string, offerId: string, stake: number, payout: number) => boolean
+  resolveSideBets: (predicate: (bet: ActiveSideBet) => boolean, won: boolean) => void
+  clearSideBets: (offerId?: string) => void
 }
 
 const PLAYER_COLORS = ['#c9a227', '#c45c4a', '#3d9b6a', '#6ea8d9', '#d4a574', '#b07cc6', '#e8e0c8', '#7ec8a3']
 
 function uid() {
   return Math.random().toString(36).slice(2, 10)
+}
+
+function migratePlayer(p: Partial<Player> & { id: string; name: string }): Player {
+  return {
+    id: p.id,
+    name: p.name,
+    chips: p.chips ?? 500,
+    totalSips: p.totalSips ?? 0,
+    color: p.color ?? PLAYER_COLORS[0],
+    coins: p.coins ?? STARTING_COINS,
+    sipBank: p.sipBank ?? 0,
+    ownedSkins: p.ownedSkins?.length ? p.ownedSkins : ['felt-classic'],
+    activeSkin: p.activeSkin ?? 'felt-classic',
+  }
 }
 
 export const usePartyStore = create<PartyState>()(
@@ -62,16 +103,17 @@ export const usePartyStore = create<PartyState>()(
       lastPenalty: null,
       penaltyQueue: [],
       sipHistory: [],
+      activeBets: [],
+      turnPlayerId: null,
 
       verifyAge: () => set({ ageVerified: true, screen: 'home' }),
-
       setScreen: (screen) => set({ screen }),
-
       setActiveGame: (game) =>
         set({
           activeGame: game,
-          screen: game === 'lobby' ? 'lobby' : 'table',
+          screen: game === 'lobby' ? 'lobby' : game === 'shop' ? 'shop' : 'table',
         }),
+      setTurnPlayer: (id) => set({ turnPlayerId: id }),
 
       addPlayer: (name) => {
         const trimmed = name.trim().slice(0, 16)
@@ -82,27 +124,41 @@ export const usePartyStore = create<PartyState>()(
         set({
           players: [
             ...players,
-            {
+            migratePlayer({
               id: uid(),
               name: trimmed,
               chips: startingChips,
               totalSips: 0,
               color: PLAYER_COLORS[players.length % PLAYER_COLORS.length],
-            },
+              coins: STARTING_COINS,
+              sipBank: 0,
+              ownedSkins: ['felt-classic'],
+              activeSkin: 'felt-classic',
+            }),
           ],
         })
       },
 
       removePlayer: (id) =>
-        set({ players: get().players.filter((p) => p.id !== id) }),
+        set({
+          players: get().players.filter((p) => p.id !== id),
+          activeBets: get().activeBets.filter((b) => b.playerId !== id),
+        }),
 
       resetBankrolls: () => {
         const { startingChips } = get()
         set({
-          players: get().players.map((p) => ({ ...p, chips: startingChips, totalSips: 0 })),
+          players: get().players.map((p) => ({
+            ...p,
+            chips: startingChips,
+            totalSips: 0,
+            coins: STARTING_COINS,
+            sipBank: 0,
+          })),
           lastPenalty: null,
           penaltyQueue: [],
           sipHistory: [],
+          activeBets: [],
         })
       },
 
@@ -114,12 +170,17 @@ export const usePartyStore = create<PartyState>()(
           const lost = delta < 0 ? Math.min(p.chips, -delta) : 0
           const nextChips = Math.max(0, p.chips + delta)
           let totalSips = p.totalSips
+          let coins = p.coins
           if (lost > 0) {
             const sips = Math.max(1, Math.ceil(lost / state.chipsPerSip))
             totalSips += sips
             penalty = { playerId, sips, reason }
           }
-          return { ...p, chips: nextChips, totalSips }
+          // Gains de jetons → un peu de GAG$
+          if (delta > 0) {
+            coins += Math.max(1, Math.floor(delta / 10))
+          }
+          return { ...p, chips: nextChips, totalSips, coins }
         })
 
         if (!penalty) {
@@ -150,20 +211,149 @@ export const usePartyStore = create<PartyState>()(
       },
 
       setStartingChips: (n) => set({ startingChips: Math.max(50, Math.min(5000, n)) }),
-
       setChipsPerSip: (n) => set({ chipsPerSip: Math.max(5, Math.min(200, Math.floor(n) || 25)) }),
-
       clearSipHistory: () => set({ sipHistory: [] }),
+
+      grantCoins: (playerId, amount) => {
+        if (amount <= 0) return
+        set({
+          players: get().players.map((p) =>
+            p.id === playerId ? { ...p, coins: p.coins + amount } : p,
+          ),
+        })
+      },
+
+      spendCoins: (playerId, amount) => {
+        const p = get().players.find((x) => x.id === playerId)
+        if (!p || p.coins < amount) return false
+        set({
+          players: get().players.map((x) =>
+            x.id === playerId ? { ...x, coins: x.coins - amount } : x,
+          ),
+        })
+        return true
+      },
+
+      buySkin: (playerId, skinId, price) => {
+        const p = get().players.find((x) => x.id === playerId)
+        if (!p || p.ownedSkins.includes(skinId)) return false
+        if (price > 0 && p.coins < price) return false
+        set({
+          players: get().players.map((x) => {
+            if (x.id !== playerId) return x
+            return {
+              ...x,
+              coins: x.coins - price,
+              ownedSkins: [...x.ownedSkins, skinId],
+              activeSkin: skinId,
+            }
+          }),
+        })
+        return true
+      },
+
+      setActiveSkin: (playerId, skinId) => {
+        set({
+          players: get().players.map((p) => {
+            if (p.id !== playerId || !p.ownedSkins.includes(skinId)) return p
+            return { ...p, activeSkin: skinId }
+          }),
+        })
+      },
+
+      buySipPack: (playerId, sips, price) => {
+        const ok = get().spendCoins(playerId, price)
+        if (!ok) return false
+        set({
+          players: get().players.map((p) =>
+            p.id === playerId ? { ...p, sipBank: p.sipBank + sips } : p,
+          ),
+        })
+        return true
+      },
+
+      giftSip: (fromId, toId, sips = 1) => {
+        const from = get().players.find((p) => p.id === fromId)
+        const to = get().players.find((p) => p.id === toId)
+        if (!from || !to || from.sipBank < sips || fromId === toId) return false
+        set({
+          players: get().players.map((p) => {
+            if (p.id === fromId) return { ...p, sipBank: p.sipBank - sips }
+            if (p.id === toId) return { ...p, totalSips: p.totalSips + sips }
+            return p
+          }),
+          lastPenalty: {
+            playerId: toId,
+            sips,
+            reason: `${from.name} t’offre ${sips} gorgée${sips > 1 ? 's' : ''} (boutique)`,
+          },
+          sipHistory: [
+            {
+              id: uid(),
+              at: Date.now(),
+              playerId: toId,
+              sips,
+              reason: `Cadeau de ${from.name}`,
+            },
+            ...get().sipHistory,
+          ].slice(0, 40),
+        })
+        return true
+      },
+
+      placeSideBet: (playerId, offerId, stake, payout) => {
+        if (!get().spendCoins(playerId, stake)) return false
+        set({
+          activeBets: [
+            ...get().activeBets.filter((b) => !(b.playerId === playerId && b.offerId === offerId)),
+            { offerId, playerId, stake, payout },
+          ],
+        })
+        return true
+      },
+
+      resolveSideBets: (predicate, won) => {
+        const { activeBets, players } = get()
+        const matched = activeBets.filter(predicate)
+        if (!matched.length) return
+        let nextPlayers = players
+        if (won) {
+          nextPlayers = players.map((p) => {
+            const gain = matched
+              .filter((b) => b.playerId === p.id)
+              .reduce((sum, b) => sum + b.stake * b.payout, 0)
+            return gain ? { ...p, coins: p.coins + gain } : p
+          })
+        }
+        const remain = activeBets.filter((b) => !predicate(b))
+        set({ players: nextPlayers, activeBets: remain })
+      },
+
+      clearSideBets: (offerId) =>
+        set({
+          activeBets: offerId
+            ? get().activeBets.filter((b) => b.offerId !== offerId)
+            : [],
+        }),
     }),
     {
-      name: 'gag-party-v1',
+      name: 'gag-party-v2',
       partialize: (s) => ({
         ageVerified: s.ageVerified,
         players: s.players,
         startingChips: s.startingChips,
         chipsPerSip: s.chipsPerSip,
         sipHistory: s.sipHistory,
+        activeBets: s.activeBets,
       }),
+      merge: (persisted, current) => {
+        const p = persisted as Partial<PartyState> | undefined
+        return {
+          ...current,
+          ...p,
+          players: (p?.players ?? current.players).map((pl) => migratePlayer(pl)),
+        }
+      },
     },
   ),
 )

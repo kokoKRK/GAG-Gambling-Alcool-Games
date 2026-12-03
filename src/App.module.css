@@ -50,6 +50,15 @@
   background: var(--oxblood);
 }
 
+.wallet {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--brass);
+  border: 1px solid rgba(201, 162, 39, 0.35);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+}
+
 .nav {
   margin-left: auto;
   display: flex;

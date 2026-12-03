@@ -1,43 +1,88 @@
 .wheelArea {
-  min-height: 180px;
+  min-height: 220px;
   display: grid;
   place-items: center;
   position: relative;
+  overflow: hidden;
+}
+
+.wheelWrap {
+  position: relative;
+  width: 140px;
+  height: 140px;
 }
 
 .ball {
-  width: 72px;
-  height: 72px;
+  width: 140px;
+  height: 140px;
   border-radius: 50%;
-  border: 3px solid var(--brass);
+  border: 4px solid var(--brass);
   background:
-    conic-gradient(
+    repeating-conic-gradient(
       from 0deg,
       #6b1e2a 0 10deg,
       #0a0a0b 10deg 20deg,
-      #6b1e2a 20deg 30deg,
-      #0a0a0b 30deg 40deg,
-      #0b3d2e 40deg 50deg,
-      #0a0a0b 50deg 60deg
+      #0b3d2e 20deg 22deg,
+      #0a0a0b 22deg 32deg
     );
-  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    inset 0 0 28px rgba(0, 0, 0, 0.55),
+    0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.marble {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff, #c9a227 55%, #6b5a12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  transform-origin: 6px 62px;
 }
 
 .spin {
-  animation: spin 0.9s var(--ease);
+  animation: spin 1.8s cubic-bezier(0.12, 0.75, 0.2, 1);
+}
+
+.marbleSpin {
+  animation: marble 1.8s cubic-bezier(0.12, 0.75, 0.2, 1);
 }
 
 @keyframes spin {
   to {
-    transform: rotate(720deg);
+    transform: rotate(1080deg);
+  }
+}
+
+@keyframes marble {
+  to {
+    transform: rotate(-1440deg);
   }
 }
 
 .result {
   margin: 1rem 0 0;
   font-family: var(--font-display);
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   font-weight: 700;
+}
+
+.pop {
+  animation: popIn 0.45s var(--ease) both;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .c_red {
@@ -63,6 +108,12 @@
   color: var(--ivory);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.65rem;
+  transition: transform 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.quick button:hover {
+  border-color: var(--brass);
+  transform: translateY(-1px);
 }
 
 .euro {
@@ -96,6 +147,12 @@
   padding: 0.5rem 0;
   font-weight: 700;
   color: var(--ivory);
+  transition: transform 0.12s var(--ease), filter 0.12s var(--ease);
+}
+
+.grid button:hover {
+  transform: scale(1.06);
+  filter: brightness(1.15);
 }
 
 .red {
@@ -111,5 +168,13 @@
 @media (max-width: 640px) {
   .euro {
     grid-template-columns: 36px 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .marbleSpin,
+  .pop {
+    animation: none;
   }
 }

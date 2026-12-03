@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   createPokerTable,
   evaluateHand,
@@ -21,6 +21,8 @@ export function PokerTable() {
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
   const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+  const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
+  const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
 
   const [table, setTable] = useState<PT | null>(null)
   const [raiseTo, setRaiseTo] = useState(40)
@@ -44,6 +46,15 @@ export function PokerTable() {
       return null
     }
   }, [table, actingId])
+
+  useEffect(() => {
+    if (table && actingId && table.phase !== 'waiting' && table.phase !== 'settled' && table.phase !== 'showdown') {
+      setTurnPlayer(actingId)
+    } else {
+      setTurnPlayer(null)
+    }
+    return () => setTurnPlayer(null)
+  }, [table?.phase, actingId, setTurnPlayer, table])
 
   function newHand() {
     if (players.length < 2) return
@@ -91,6 +102,7 @@ export function PokerTable() {
         )
       }
     }
+    resolveSideBets((b) => b.offerId === 'bet-poker-showdown', !result.wonByFold)
     setTable(settled)
   }
 
@@ -126,7 +138,12 @@ export function PokerTable() {
         <h2 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>Board</h2>
         <div className={styles.cards}>
           {(table?.community ?? []).map((c, i) => (
-            <CardView key={`c-${i}`} card={c} />
+            <CardView
+              key={`c-${i}-${c.rank}${c.suit}`}
+              card={c}
+              skin={players[0]?.activeSkin ?? 'felt-classic'}
+              dealIndex={i}
+            />
           ))}
           {!table?.community.length && <p className={styles.hint}>En attente du flop…</p>}
         </div>
@@ -156,7 +173,14 @@ export function PokerTable() {
                 </strong>
                 <div className={styles.cards}>
                   {seat.hand.map((c, i) => (
-                    <CardView key={i} card={c} hidden={!show} small />
+                    <CardView
+                      key={`${seat.id}-${i}-${show}`}
+                      card={c}
+                      hidden={!show}
+                      small
+                      skin={p?.activeSkin ?? 'felt-classic'}
+                      dealIndex={i}
+                    />
                   ))}
                 </div>
                 <span>

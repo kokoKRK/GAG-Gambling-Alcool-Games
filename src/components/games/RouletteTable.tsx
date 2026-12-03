@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { betId, colorOf, settleBets, spin, type BetKind, type RouletteBet } from '../../games/roulette'
 import { usePartyStore } from '../../store/partyStore'
 import { playDeal, playWin } from '../../lib/sound'
 import { PlayerRail } from '../PlayerRail'
+import { TurnBanner } from '../TurnBanner'
 import styles from './TableShared.module.css'
 import local from './RouletteTable.module.css'
 
@@ -26,12 +27,20 @@ export function RouletteTable() {
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
   const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+  const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
+  const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
 
   const [actorId, setActorId] = useState(players[0]?.id ?? '')
   const [amount, setAmount] = useState(25)
   const [bets, setBets] = useState<RouletteBet[]>([])
   const [result, setResult] = useState<{ number: number; color: string } | null>(null)
   const [spinning, setSpinning] = useState(false)
+  const actor = players.find((p) => p.id === actorId)
+
+  useEffect(() => {
+    setTurnPlayer(actorId || null)
+    return () => setTurnPlayer(null)
+  }, [actorId, setTurnPlayer])
 
   function addBet(kind: BetKind, value?: number) {
     if (!actorId || amount <= 0) return
@@ -61,9 +70,10 @@ export function RouletteTable() {
         }
         if (s.delta > 0) playWin()
       }
+      resolveSideBets((b) => b.offerId === 'bet-roulette-zero', res.number === 0)
       setBets([])
       setSpinning(false)
-    }, 900)
+    }, 1800)
   }
 
   return (
@@ -76,10 +86,14 @@ export function RouletteTable() {
         <p className={styles.hint}>Européenne · 0 vert · {chipsPerSip} jetons ≈ 1 gorgée</p>
       </div>
       <PlayerRail />
+      <TurnBanner name={actor?.name} hint="Place tes mises ou lance la bille" />
 
       <div className={`${styles.felt} ${local.wheelArea}`}>
-        <div className={`${local.ball} ${spinning ? local.spin : ''}`} aria-hidden />
-        <p className={local.result}>
+        <div className={local.wheelWrap}>
+          <div className={`${local.ball} ${spinning ? local.spin : ''}`} aria-hidden />
+          <div className={`${local.marble} ${spinning ? local.marbleSpin : ''}`} aria-hidden />
+        </div>
+        <p className={`${local.result} ${result && !spinning ? local.pop : ''}`}>
           {result ? (
             <>
               <span className={local[`c_${result.color}` as 'c_red' | 'c_black' | 'c_green']}>

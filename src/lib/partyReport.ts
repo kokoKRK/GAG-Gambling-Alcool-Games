@@ -6,8 +6,9 @@ export function buildPartyReport(players: Player[], history: SipEvent[]): string
     `Généré le ${new Date().toLocaleString('fr-FR')}`,
     '',
     '— Joueurs —',
-    ...players.map(
-      (p) => `${p.name}: ${p.chips} jetons | ${p.totalSips} gorgées`,
+      ...players.map(
+      (p) =>
+        `${p.name}: ${p.chips} jetons | ${p.coins ?? 0} GAG$ | ${p.totalSips} gorgées | stock ${p.sipBank ?? 0}`,
     ),
     '',
     '— Historique gorgées —',

@@ -3,8 +3,10 @@
 ## Commun
 
 - **18+** obligatoire
-- Jetons virtuels uniquement
-- **25 jetons perdus ≈ 1 gorgée** (réglable plus tard dans le store)
+- Jetons de table virtuels + monnaie boutique **GAG$** (aucun argent réel)
+- **25 jetons perdus ≈ 1 gorgée** (réglable / presets Soft–Hardcore)
+- Gains de jetons → un peu de GAG$ (1 pour 10 jetons gagnés)
+- Boutique : skins de paquet, gorgées à offrir, paris d’événement de soirée
 - Minimum suggéré pour une soirée : 2 joueurs (poker : 2+)
 
 ## Blackjack

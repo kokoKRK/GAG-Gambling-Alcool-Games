@@ -22,6 +22,8 @@ export function BlackjackTable() {
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
   const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+  const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
+  const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
 
   const [table, setTable] = useState<BJ>(() => createTable(players.map((p) => p.id)))
   const [betDraft, setBetDraft] = useState<Record<string, number>>(() =>
@@ -31,6 +33,13 @@ export function BlackjackTable() {
 
   const activePlayer = players.find((p) => p.id === table.seats[table.activeSeat]?.playerId)
   const dealerScore = useMemo(() => handValue(table.dealer), [table.dealer])
+  const tableSkin = activePlayer?.activeSkin ?? players[0]?.activeSkin ?? 'felt-classic'
+
+  useEffect(() => {
+    if (table.phase === 'playing' && activePlayer) setTurnPlayer(activePlayer.id)
+    else setTurnPlayer(null)
+    return () => setTurnPlayer(null)
+  }, [table.phase, activePlayer?.id, setTurnPlayer])
 
   function startRound() {
     settledKey.current = null
@@ -54,7 +63,9 @@ export function BlackjackTable() {
     const key = table.results.map((r) => `${r.playerId}:${r.delta}:${r.outcome}`).join('|')
     if (settledKey.current === key) return
     settledKey.current = key
+    let natural = false
     for (const r of table.results) {
+      if (r.outcome === 'blackjack') natural = true
       if (r.delta !== 0) {
         applyChipDelta(
           r.playerId,
@@ -66,7 +77,8 @@ export function BlackjackTable() {
       }
       if (r.delta > 0) playWin()
     }
-  }, [table, applyChipDelta])
+    resolveSideBets((b) => b.offerId === 'bet-blackjack', natural)
+  }, [table, applyChipDelta, resolveSideBets])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -100,7 +112,13 @@ export function BlackjackTable() {
           </h2>
           <div className={styles.cards}>
             {table.dealer.map((c, i) => (
-              <CardView key={`d-${i}`} card={c} hidden={table.phase === 'playing' && i === 1} />
+              <CardView
+                key={`d-${i}-${c.rank}${c.suit}`}
+                card={c}
+                hidden={table.phase === 'playing' && i === 1}
+                skin={tableSkin}
+                dealIndex={i}
+              />
             ))}
           </div>
         </div>
@@ -111,6 +129,7 @@ export function BlackjackTable() {
           {table.seats.map((seat) => {
             const p = players.find((x) => x.id === seat.playerId)
             const hv = handValue(seat.hand)
+            const skin = p?.activeSkin ?? 'felt-classic'
             return (
               <div
                 key={seat.playerId}
@@ -119,7 +138,13 @@ export function BlackjackTable() {
                 <strong>{p?.name}</strong>
                 <div className={styles.cards}>
                   {seat.hand.map((c, i) => (
-                    <CardView key={`${seat.playerId}-${i}`} card={c} small />
+                    <CardView
+                      key={`${seat.playerId}-${i}-${c.rank}${c.suit}`}
+                      card={c}
+                      small
+                      skin={skin}
+                      dealIndex={i}
+                    />
                   ))}
                 </div>
                 {seat.hand.length > 0 && (

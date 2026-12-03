@@ -82,7 +82,23 @@
 
 .active {
   border-color: var(--brass);
-  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.35);
+  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.35), 0 0 24px rgba(201, 162, 39, 0.2);
+  animation: seatGlow 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes seatGlow {
+  from {
+    box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.35), 0 0 12px rgba(201, 162, 39, 0.12);
+  }
+  to {
+    box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.55), 0 0 28px rgba(201, 162, 39, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active {
+    animation: none;
+  }
 }
 
 .panel {

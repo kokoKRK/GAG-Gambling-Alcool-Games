@@ -32,7 +32,19 @@ Vite · React · TypeScript · Zustand · Framer Motion · Vitest · GitHub Acti
 6. Historique gorgées, chips/gorgée UI, reveal poker, PWA manifest, règle « refuser le double »
 7. Défis surprise + ROADMAP
 8. Export rapport de soirée (clipboard)
+9. Économie GAG$ + boutique (catalogue et types, sans UI)
+
+## Économie GAG$ / boutique
+
+- **GAG$** : monnaie 100 % virtuelle, jamais achetable avec de l'argent réel, sans valeur ni conversion. Solde de départ : 500 GAG$.
+- Code : `src/shop/types.ts` (types partagés) et `src/shop/catalog.ts` (données + helpers purs). Aucun composant React pour l'instant.
+- **Skins** (tapis + dos + face, via `cssClass` et jetons de style) : `felt-classic` (0, défaut), `oxblood-noir` (400), `ivory-vintage` (650), `brass-luxe` (900), `croupier-ink` (1100), `smoke-neon` (1500, alias historique `smoke-teal`). Palette bordeaux / laiton / sarcelle, pas de violet.
+- **Packs de gorgées** (réserve à distribuer plus tard) : Mini-Pack 3 (120), La Tournée 6 (220), Gros Bonnet 12 (400), Cul Sec Royal 20 (650).
+- **Boosts** : Main Chanceuse (×1,25 gains, 3 manches, 180), Joker du Refus (refuser un double, 140), Gilet Pare-Gorgées (absorbe 2 gorgées, 260), Emote Sarcasme (cosmétique, 60). Plafond d'achat par soirée.
+- **Paris de soirée** (`SIDE_BETS`) : `bet-blackjack` (50, ×4), `bet-roulette-rouge` (40, ×2), `bet-poker-paire` (60, ×5).
+- Alias de compatibilité pour l'UI/store : `CURRENCY`, `STARTING_COINS`, `blurb`, `sips`, type `SkinId`.
+- Garde-fou : les gorgées achetées restent à la discrétion du joueur qui les reçoit (hydratation, pas de contrainte). À brancher plus tard sur `partyStore` (portefeuille, inventaire, achats via `PurchaseResult`).
 
 ## Prochaine vague (voir ROADMAP)
 
-Rooms réseau, thèmes, stats export JSON, plus de règles maison configurables.
+Rooms réseau, thèmes, stats export JSON, plus de règles maison configurables, UI boutique et persistance du portefeuille.

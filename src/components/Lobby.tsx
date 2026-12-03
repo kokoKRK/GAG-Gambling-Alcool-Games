@@ -131,7 +131,8 @@ export function Lobby() {
             <span className={styles.dot} style={{ background: p.color }} aria-hidden />
             <span className={styles.name}>{p.name}</span>
             <span className={styles.meta}>
-              {p.chips} ✦ · {p.totalSips} gorgées
+              {p.chips}✦ · {p.coins} GAG$ · {p.totalSips}g
+              {p.sipBank ? ` · stock ${p.sipBank}` : ''}
             </span>
             <button type="button" className={styles.remove} onClick={() => removePlayer(p.id)}>
               Retirer
