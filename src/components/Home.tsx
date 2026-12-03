@@ -74,6 +74,14 @@ export function Home() {
           </motion.button>
         ))}
       </section>
+
+      <section className={styles.how} aria-labelledby="how-title">
+        <h2 id="how-title">Comment ça marche</h2>
+        <p>
+          Tu confirmes avoir 18 ans, tu ajoutes la table, tu mises des jetons virtuels. Quand tu
+          perds, GAG convertit la perte en gorgées. Un seul téléphone suffit : chacun joue son tour.
+        </p>
+      </section>
     </div>
   )
 }

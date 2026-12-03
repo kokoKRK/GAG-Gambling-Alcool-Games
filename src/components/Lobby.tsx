@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { usePartyStore } from '../store/partyStore'
 import { buildPartyReport } from '../lib/partyReport'
 import { ChallengeDeck } from './ChallengeDeck'
+import { EmptyState } from './EmptyState'
 import { Scoreboard } from './Scoreboard'
 import { SipHistory } from './SipHistory'
 import styles from './Lobby.module.css'
@@ -107,7 +108,14 @@ export function Lobby() {
             </button>
           </li>
         ))}
-        {!players.length && <li className={styles.empty}>Personne à la table pour l&apos;instant.</li>}
+        {!players.length && (
+          <li className={styles.empty}>
+            <EmptyState
+              title="Table vide"
+              body="Ajoute au moins un prénom pour ouvrir blackjack ou roulette. Poker dès 2 joueurs."
+            />
+          </li>
+        )}
       </ul>
 
       <div className={styles.actions}>
