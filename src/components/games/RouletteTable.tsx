@@ -120,17 +120,25 @@ export function RouletteTable() {
             </button>
           ))}
         </div>
-        <div className={local.grid}>
-          {Array.from({ length: 37 }, (_, n) => (
-            <button
-              key={n}
-              type="button"
-              className={local[colorOf(n)]}
-              onClick={() => addStraight(n)}
-            >
-              {n}
-            </button>
-          ))}
+        <div className={local.euro}>
+          <button type="button" className={`${local.green} ${local.zero}`} onClick={() => addStraight(0)}>
+            0
+          </button>
+          <div className={local.grid}>
+            {Array.from({ length: 36 }, (_, i) => {
+              const n = i + 1
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className={local[colorOf(n)]}
+                  onClick={() => addStraight(n)}
+                >
+                  {n}
+                </button>
+              )
+            })}
+          </div>
         </div>
         <p className={styles.hint}>{bets.length} mise(s) en attente</p>
         <div className={styles.actions}>
