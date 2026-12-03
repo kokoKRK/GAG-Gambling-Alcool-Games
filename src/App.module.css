@@ -1,5 +1,6 @@
 .casinoRoot {
   min-height: 100vh;
+  position: relative;
   background:
     radial-gradient(ellipse 90% 60% at 50% -20%, rgba(107, 30, 42, 0.45), transparent 55%),
     radial-gradient(ellipse 70% 50% at 100% 100%, rgba(11, 61, 46, 0.55), transparent 50%),
@@ -30,32 +31,68 @@
   position: relative;
 }
 
+/* Barre : lambris bordeaux sombre + filet laiton */
 .bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem;
   padding: 0.75rem 1.1rem;
-  border-bottom: 1px solid rgba(201, 162, 39, 0.22);
+  border-bottom: 1px solid rgba(201, 162, 39, 0.35);
   background:
-    linear-gradient(180deg, rgba(18, 22, 20, 0.92), rgba(8, 10, 9, 0.88));
+    linear-gradient(180deg, rgba(74, 20, 30, 0.5), transparent 170%),
+    linear-gradient(180deg, rgba(18, 22, 20, 0.94), rgba(8, 10, 9, 0.9));
   backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
   z-index: 20;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.7),
+    0 8px 30px rgba(0, 0, 0, 0.45);
 }
 
+/* second filet laiton fin sous la barre (effet moulure) */
+.bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 162, 39, 0.5) 20%, rgba(224, 197, 106, 0.7) 50%, rgba(201, 162, 39, 0.5) 80%, transparent);
+  pointer-events: none;
+}
+
+/* Logo : enseigne laiton */
 .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   border: none;
   background: transparent;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.4rem;
-  color: var(--brass);
-  letter-spacing: -0.03em;
+  font-size: 1.45rem;
+  color: var(--brass-soft);
+  letter-spacing: 0.04em;
   padding: 0;
-  text-shadow: 0 0 24px rgba(201, 162, 39, 0.25);
+  text-shadow:
+    0 1px 0 #5a4610,
+    0 0 24px rgba(201, 162, 39, 0.4);
+}
+
+.logo::before {
+  content: "";
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background:
+    radial-gradient(circle at 50% 50%, var(--oxblood) 0 38%, transparent 40%),
+    repeating-conic-gradient(from 0deg, var(--ivory) 0 22.5deg, var(--oxblood-bright) 22.5deg 45deg);
+  box-shadow:
+    0 0 0 1.5px var(--brass),
+    0 2px 6px rgba(0, 0, 0, 0.6);
 }
 
 .tag {
@@ -64,7 +101,8 @@
   letter-spacing: 0.08em;
   padding: 0.2rem 0.45rem;
   border-radius: 4px;
-  background: var(--oxblood);
+  background: var(--oxblood-grad);
+  border: 1px solid rgba(224, 197, 106, 0.4);
 }
 
 .wallet {
@@ -73,11 +111,12 @@
   gap: 0.4rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--brass);
-  border: 1px solid rgba(201, 162, 39, 0.4);
+  color: var(--brass-soft);
+  border: 1px solid rgba(201, 162, 39, 0.5);
   border-radius: 999px;
   padding: 0.2rem 0.35rem 0.2rem 0.65rem;
-  background: rgba(11, 61, 46, 0.35);
+  background: var(--felt-grad);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 .walletName {
@@ -95,6 +134,11 @@
   font-size: 0.78rem;
   max-width: 11rem;
   cursor: pointer;
+}
+
+.wallet select option {
+  background: var(--smoke);
+  color: var(--ivory);
 }
 
 .walletMuted {
@@ -119,8 +163,8 @@
 }
 
 .nav button:hover {
-  color: var(--ivory);
-  background: rgba(242, 232, 213, 0.06);
+  color: var(--brass-soft);
+  background: rgba(201, 162, 39, 0.1);
 }
 
 .footer {
@@ -128,12 +172,20 @@
   padding: 1rem;
   font-size: 0.78rem;
   color: var(--muted);
-  border-top: 1px solid rgba(242, 232, 213, 0.06);
+  border-top: 1px solid rgba(201, 162, 39, 0.14);
 }
 
 @media (max-width: 720px) {
+  .bar {
+    padding: 0.6rem 0.8rem;
+  }
+
   .nav {
     width: 100%;
     margin-left: 0;
+  }
+
+  .nav button {
+    padding: 0.5rem 0.6rem;
   }
 }

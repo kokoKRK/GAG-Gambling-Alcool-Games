@@ -31,6 +31,13 @@ export function Home() {
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
+        <div className={styles.room} aria-hidden>
+          <span className={styles.lamp} />
+          <span className={`${styles.lamp} ${styles.lampB}`} />
+          <span className={styles.felt} />
+          <span className={`${styles.chip} ${styles.chipA}`} />
+          <span className={`${styles.chip} ${styles.chipB}`} />
+          <span className={`${styles.chip} ${styles.chipC}`} />        </div>
         <motion.p
           className={styles.brand}
           initial={{ opacity: 0, letterSpacing: '0.4em' }}
@@ -39,6 +46,7 @@ export function Home() {
         >
           GAG
         </motion.p>
+        <p className={styles.expanded}>Gambling · Alcool · Games</p>
         <h1 className={styles.headline}>La table tourne. Le verre aussi.</h1>
         <p className={styles.sub}>
           Casino de soirée · jetons virtuels · gorgées réelles · 18+

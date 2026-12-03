@@ -12,6 +12,7 @@
   position: absolute;
   inset: -20%;
   background:
+    radial-gradient(ellipse 50% 60% at 50% 0%, rgba(255, 226, 150, 0.14), transparent 70%),
     repeating-linear-gradient(
       -12deg,
       transparent 0 18px,
@@ -24,10 +25,20 @@
   position: relative;
   width: min(520px, 100%);
   padding: 2.5rem 2rem;
-  background: linear-gradient(160deg, var(--smoke) 0%, #121614 100%);
-  border: 1px solid rgba(201, 162, 39, 0.28);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(224, 197, 106, 0.12), transparent 70%),
+    var(--felt-grain),
+    var(--felt-grad);
+  background-blend-mode: normal, overlay, normal;
+  border: 8px solid #3a0f16;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-felt);
+  box-shadow:
+    0 0 0 2px var(--brass),
+    0 0 0 4px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(201, 162, 39, 0.35),
+    inset 0 0 70px rgba(0, 0, 0, 0.5),
+    var(--shadow-felt),
+    0 0 80px rgba(201, 162, 39, 0.1);
 }
 
 .brand {
@@ -37,7 +48,11 @@
   font-size: clamp(3.5rem, 12vw, 5.5rem);
   letter-spacing: -0.04em;
   line-height: 0.9;
-  color: var(--brass);
+  background: linear-gradient(180deg, #f4e3a0 0%, #c9a227 55%, #8a6b12 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(58, 44, 8, 0.8)) drop-shadow(0 0 24px rgba(201, 162, 39, 0.35));
 }
 
 .title {
@@ -60,7 +75,8 @@
   display: inline-block;
   margin-top: 1.25rem;
   padding: 0.35rem 0.75rem;
-  background: var(--oxblood);
+  background: var(--oxblood-grad);
+  border: 1px solid rgba(224, 197, 106, 0.45);
   color: var(--ivory);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -72,7 +88,7 @@
 .legal {
   margin: 1.25rem 0 0;
   font-size: 0.92rem;
-  color: var(--muted);
+  color: rgba(242, 232, 213, 0.65);
 }
 
 .legal strong {
@@ -89,20 +105,23 @@
   border: none;
   border-radius: var(--radius-md);
   padding: 0.95rem 1.2rem;
-  background: var(--brass);
+  background: var(--brass-grad);
   color: var(--ink);
-  font-weight: 700;
-  transition: transform 0.2s var(--ease), background 0.2s var(--ease);
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s var(--ease), filter 0.2s var(--ease);
 }
 
 .enter:hover {
-  background: var(--brass-soft);
+  filter: brightness(1.1);
   transform: translateY(-1px);
 }
 
 .exit {
   text-align: center;
-  color: var(--muted);
+  background: transparent;
+  border: none;
+  color: rgba(242, 232, 213, 0.6);
   text-decoration: underline;
   text-underline-offset: 3px;
   padding: 0.5rem;

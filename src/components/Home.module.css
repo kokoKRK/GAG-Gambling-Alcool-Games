@@ -4,24 +4,133 @@
   padding: 2rem 1.25rem 4rem;
 }
 
+/* ---------- Hero : salle de casino ---------- */
+
 .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-height: min(72vh, 640px);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 2rem 1.25rem 2rem;
+  padding: 2rem 1.25rem 2.25rem;
   margin: 0 -1.25rem;
-  border-bottom: 1px solid rgba(201, 162, 39, 0.28);
+  border-bottom: 1px solid rgba(201, 162, 39, 0.4);
   background:
-    linear-gradient(180deg, transparent 40%, rgba(5, 8, 6, 0.85) 100%),
-    radial-gradient(ellipse 70% 80% at 15% 40%, rgba(11, 61, 46, 0.7), transparent 60%),
-    radial-gradient(ellipse 50% 60% at 85% 70%, rgba(107, 30, 42, 0.45), transparent 55%),
-    repeating-linear-gradient(
-      -18deg,
-      transparent 0 14px,
-      rgba(201, 162, 39, 0.03) 14px 15px
-    );
-  box-shadow: inset 0 -40px 80px rgba(0, 0, 0, 0.35);
+    linear-gradient(180deg, rgba(5, 8, 6, 0.1) 30%, rgba(5, 8, 6, 0.88) 100%),
+    radial-gradient(ellipse 60% 70% at 85% 75%, rgba(107, 30, 42, 0.5), transparent 60%),
+    radial-gradient(ellipse 70% 80% at 12% 45%, rgba(11, 61, 46, 0.75), transparent 62%),
+    repeating-linear-gradient(-18deg, transparent 0 14px, rgba(201, 162, 39, 0.035) 14px 15px);
+  box-shadow: inset 0 -40px 80px rgba(0, 0, 0, 0.4), inset 0 0 120px rgba(0, 0, 0, 0.35);
+}
+
+.hero > :not(.room) {
+  position: relative;
+  z-index: 1;
+}
+
+/* décor purement visuel */
+.room {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* cônes de lumière au plafond */
+.lamp {
+  position: absolute;
+  top: -8%;
+  left: 14%;
+  width: min(46vw, 420px);
+  height: 95%;
+  background: conic-gradient(
+    from 180deg at 50% 0%,
+    transparent 160deg,
+    rgba(255, 226, 150, 0.2) 180deg,
+    transparent 200deg
+  );
+  filter: blur(14px);
+  transform-origin: 50% 0;
+  animation: sway 9s ease-in-out infinite alternate;
+}
+
+.lampB {
+  left: auto;
+  right: 6%;
+  opacity: 0.7;
+  animation-duration: 12s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+
+/* arc de table de jeu en bas à droite : feutre + rail bordeaux + filet laiton */
+.felt {
+  position: absolute;
+  right: -18%;
+  bottom: -62%;
+  width: min(120vw, 980px);
+  aspect-ratio: 1.55;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 35%, rgba(224, 197, 106, 0.16), transparent 70%),
+    var(--felt-grain),
+    var(--felt-grad);
+  background-blend-mode: normal, overlay, normal;
+  border: 14px solid #3a0f16;
+  box-shadow:
+    0 0 0 2px var(--brass),
+    0 0 0 4px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 2px rgba(201, 162, 39, 0.4),
+    inset 0 0 90px rgba(0, 0, 0, 0.55),
+    0 -20px 80px rgba(0, 0, 0, 0.5);
+  opacity: 0.9;
+}
+
+/* jetons posés sur le feutre */
+.chip {
+  position: absolute;
+  width: clamp(36px, 5vw, 56px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--pc) 0 40%, transparent 42%),
+    repeating-conic-gradient(from 0deg, #f2e8d5 0 22.5deg, var(--pc) 22.5deg 45deg);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.7),
+    0 3px 0 var(--pc),
+    0 4px 0 rgba(0, 0, 0, 0.6),
+    0 10px 14px rgba(0, 0, 0, 0.55);
+}
+
+.chipA {
+  --pc: #8f2a3a;
+  right: 20%;
+  bottom: 22%;
+  transform: rotate(14deg);
+}
+
+.chipB {
+  --pc: #e0c56a;
+  right: 14%;
+  bottom: 17%;
+  transform: rotate(-8deg);
+}
+
+.chipC {
+  --pc: #1c1f1d;
+  right: 27%;
+  bottom: 13%;
+  transform: rotate(30deg);
 }
 
 .brand {
@@ -30,8 +139,31 @@
   font-weight: 800;
   font-size: clamp(5rem, 18vw, 9rem);
   line-height: 0.85;
-  color: var(--brass);
-  text-shadow: 0 0 40px rgba(201, 162, 39, 0.35);
+  background: linear-gradient(180deg, #f4e3a0 0%, #c9a227 55%, #8a6b12 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 rgba(58, 44, 8, 0.8)) drop-shadow(0 0 30px rgba(201, 162, 39, 0.35));
+}
+
+.expanded {
+  margin: 0.6rem 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-family: var(--font-display);
+  font-size: clamp(0.72rem, 2.4vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--brass-soft);
+}
+
+.expanded::after {
+  content: "";
+  flex: 0 1 clamp(30px, 12vw, 120px);
+  height: 1px;
+  background: linear-gradient(90deg, var(--brass), transparent);
 }
 
 .headline {
@@ -41,11 +173,12 @@
   font-weight: 700;
   font-size: clamp(1.6rem, 4vw, 2.4rem);
   line-height: 1.15;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
 }
 
 .sub {
   margin: 0.75rem 0 0;
-  color: var(--muted);
+  color: rgba(242, 232, 213, 0.72);
   max-width: 36ch;
 }
 
@@ -58,32 +191,37 @@
 }
 
 .primary {
-  border: none;
+  border: 1px solid #f0dc8c;
   border-radius: var(--radius-md);
   padding: 0.9rem 1.35rem;
-  background: var(--brass);
+  background: var(--brass-grad);
   color: var(--ink);
-  font-weight: 700;
-  transition: background 0.2s var(--ease), transform 0.2s var(--ease);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 18px rgba(0, 0, 0, 0.5),
+    0 0 24px rgba(201, 162, 39, 0.2);
+  transition: filter 0.2s var(--ease), transform 0.2s var(--ease);
 }
 
 .primary:hover {
-  background: var(--brass-soft);
+  filter: brightness(1.1);
   transform: translateY(-1px);
 }
 
 .secondary {
-  border: 1px solid rgba(201, 162, 39, 0.45);
+  border: 1px solid rgba(201, 162, 39, 0.6);
   border-radius: var(--radius-md);
   padding: 0.9rem 1.2rem;
-  background: transparent;
+  background: rgba(7, 18, 14, 0.55);
   color: var(--brass-soft);
   font-weight: 700;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
 
 .secondary:hover {
-  background: rgba(201, 162, 39, 0.12);
+  background: rgba(201, 162, 39, 0.16);
   color: var(--ivory);
 }
 
@@ -91,11 +229,14 @@
   font-size: 0.8rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(242, 232, 213, 0.7);
-  border: 1px solid rgba(242, 232, 213, 0.2);
+  color: rgba(242, 232, 213, 0.75);
+  border: 1px solid rgba(143, 42, 58, 0.8);
+  background: rgba(107, 30, 42, 0.35);
   border-radius: 999px;
   padding: 0.4rem 0.8rem;
 }
+
+/* ---------- Tables ---------- */
 
 .tables {
   margin-top: 2rem;
@@ -109,46 +250,79 @@
   }
 }
 
+/* carte = bord de table : feutre, rail bordeaux, filet laiton intérieur */
 .table {
+  position: relative;
+  overflow: hidden;
   text-align: left;
   display: grid;
   gap: 0.45rem;
-  padding: 1.35rem 1.2rem;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(201, 162, 39, 0.22);
-  background: linear-gradient(165deg, var(--felt) 0%, var(--felt-deep) 100%);
+  align-content: start;
+  padding: 1.45rem 1.25rem;
+  border-radius: 18px;
+  border: 5px solid #3a0f16;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(224, 197, 106, 0.12), transparent 70%),
+    var(--felt-grain),
+    var(--felt-grad);
+  background-blend-mode: normal, overlay, normal;
+  box-shadow:
+    0 0 0 1px var(--brass),
+    inset 0 0 0 1px rgba(201, 162, 39, 0.3),
+    inset 0 0 40px rgba(0, 0, 0, 0.45),
+    0 14px 30px rgba(0, 0, 0, 0.5);
   color: var(--ivory);
-  min-height: 160px;
-  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+  min-height: 170px;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+/* symbole de carte en filigrane */
+.table::after {
+  content: "";
+  position: absolute;
+  right: -14px;
+  bottom: -18px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: 2px dashed rgba(224, 197, 106, 0.22);
+  box-shadow: 0 0 0 8px rgba(224, 197, 106, 0.05);
+  pointer-events: none;
 }
 
 .table:hover {
-  border-color: var(--brass);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 2px var(--brass-soft),
+    inset 0 0 0 1px rgba(224, 197, 106, 0.5),
+    inset 0 0 40px rgba(0, 0, 0, 0.35),
+    0 18px 38px rgba(0, 0, 0, 0.55),
+    0 0 28px rgba(201, 162, 39, 0.22);
 }
 
 .tableTag {
   font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--brass-soft);
 }
 
 .tableName {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.6rem;
   font-weight: 700;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
 
 .tableBlurb {
-  color: rgba(242, 232, 213, 0.75);
+  color: rgba(242, 232, 213, 0.78);
   font-size: 0.95rem;
 }
 
 .how {
   margin-top: 3rem;
   padding-top: 1.5rem;
-  border-top: 1px solid rgba(201, 162, 39, 0.15);
+  border-top: 1px solid rgba(201, 162, 39, 0.25);
   max-width: 52ch;
 }
 
@@ -156,9 +330,48 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.35rem;
+  color: var(--brass-soft);
 }
 
 .how p {
   margin: 0.6rem 0 0;
-  color: var(--muted);
+  color: rgba(242, 232, 213, 0.65);
+}
+
+@media (max-width: 720px) {
+  .hero {
+    min-height: 0;
+    padding-top: 3rem;
+  }
+
+  .felt {
+    right: -40%;
+    bottom: -50%;
+    width: 170vw;
+  }
+
+  .chipA {
+    right: 8%;
+    bottom: 10%;
+  }
+
+  .chipB {
+    right: 3%;
+    bottom: 5%;
+  }
+
+  .chipC {
+    right: 16%;
+    bottom: 4%;
+  }
+
+  .expanded {
+    letter-spacing: 0.2em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp {
+    animation: none;
+  }
 }

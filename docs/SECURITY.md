@@ -15,9 +15,18 @@
 - Avec Supabase : valider les deltas critiques via Edge Functions (v2)
 - Rate-limit auth : activer dans le dashboard Supabase
 
+## Migrations
+
+- `001_init.sql` : Auth + `profiles` / `rooms` / `room_members` + RLS de base
+- `002_profiles_hardening.sql` : RPC `claim_daily_reset()` (reset GAG$ 2026 côté serveur, date UTC)
+
+Détail de revue : `docs/SECURITY_REVIEW_NOTES.md`.
+
 ## Checklist avant prod
 
+- [ ] Appliquer `001` + `002` sur le projet Supabase
 - [ ] RLS testée (utilisateur A ne voit pas le solde de B en update)
 - [ ] Confirm email selon politique
-- [ ] Headers CSP sur Vercel
+- [ ] Headers CSP sur Vercel (`vercel.json`)
 - [ ] Revue deps (`npm audit`)
+- [ ] Edge Functions / RPC pour dépenses GAG$ (ne plus laisser `update` libre sur `coins`)

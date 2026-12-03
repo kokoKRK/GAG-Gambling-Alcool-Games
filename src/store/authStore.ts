@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Session, User } from '@supabase/supabase-js'
-import { applyDailyReset, DAILY_COINS, todayLocalISO } from '../lib/economy'
+import { DAILY_COINS, ensureDailyReset, todayLocalISO } from '../lib/economy'
 import { supabase, supabaseConfigured } from '../lib/supabase'
 
 export interface Profile {
@@ -104,22 +104,45 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return
     }
     if (!data) return
-    const reset = applyDailyReset({
+
+    // Préférer RPC serveur si migration 002 est appliquée
+    const { data: claimed, error: rpcErr } = await supabase.rpc('claim_daily_reset')
+    if (!rpcErr && claimed) {
+      const row = Array.isArray(claimed) ? claimed[0] : claimed
+      set({
+        profile: {
+          id: row.id,
+          display_name: row.display_name,
+          coins: row.coins,
+          last_daily_reset: row.last_daily_reset,
+          active_skin: row.active_skin,
+          owned_skins: row.owned_skins ?? ['felt-classic'],
+          sip_bank: row.sip_bank ?? 0,
+        },
+        error: null,
+      })
+      return
+    }
+
+    // Fallback local (projet sans 002) — ne pas faire confiance en prod
+    const local = ensureDailyReset({
       coins: data.coins as number,
-      lastDailyReset: data.last_daily_reset as string,
+      last_daily_reset: data.last_daily_reset as string,
     })
-    if (reset.coins !== data.coins || reset.lastDailyReset !== data.last_daily_reset) {
+    const coins = local?.coins ?? (data.coins as number)
+    const last = local?.last_daily_reset ?? (data.last_daily_reset as string)
+    if (local) {
       await supabase
         .from('profiles')
-        .update({ coins: reset.coins, last_daily_reset: reset.lastDailyReset })
+        .update({ coins: local.coins, last_daily_reset: local.last_daily_reset })
         .eq('id', uid)
     }
     set({
       profile: {
         id: data.id,
         display_name: data.display_name,
-        coins: reset.coins,
-        last_daily_reset: reset.lastDailyReset!,
+        coins,
+        last_daily_reset: last,
         active_skin: data.active_skin,
         owned_skins: data.owned_skins ?? ['felt-classic'],
         sip_bank: data.sip_bank ?? 0,

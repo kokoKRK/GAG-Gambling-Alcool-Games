@@ -232,26 +232,30 @@ export const usePartyStore = create<PartyState>()(
       clearSipHistory: () => set({ sipHistory: [] }),
 
       grantCoins: (playerId, amount) => {
-        if (amount <= 0) return
+        if (!Number.isFinite(amount) || amount <= 0) return
+        const n = Math.floor(amount)
         set({
           players: get().players.map((p) =>
-            p.id === playerId ? { ...p, coins: p.coins + amount } : p,
+            p.id === playerId ? { ...p, coins: p.coins + n } : p,
           ),
         })
       },
 
       spendCoins: (playerId, amount) => {
+        if (!Number.isFinite(amount) || amount <= 0) return false
+        const n = Math.floor(amount)
         const p = get().players.find((x) => x.id === playerId)
-        if (!p || p.coins < amount) return false
+        if (!p || p.coins < n) return false
         set({
           players: get().players.map((x) =>
-            x.id === playerId ? { ...x, coins: x.coins - amount } : x,
+            x.id === playerId ? { ...x, coins: x.coins - n } : x,
           ),
         })
         return true
       },
 
       buySkin: (playerId, skinId, price) => {
+        if (!Number.isFinite(price) || price < 0) return false
         const p = get().players.find((x) => x.id === playerId)
         if (!p || p.ownedSkins.includes(skinId)) return false
         if (price > 0 && p.coins < price) return false
@@ -279,37 +283,41 @@ export const usePartyStore = create<PartyState>()(
       },
 
       buySipPack: (playerId, sips, price) => {
+        if (!Number.isFinite(sips) || sips <= 0 || !Number.isFinite(price) || price < 0) return false
+        const pack = Math.floor(sips)
         const ok = get().spendCoins(playerId, price)
         if (!ok) return false
         set({
           players: get().players.map((p) =>
-            p.id === playerId ? { ...p, sipBank: p.sipBank + sips } : p,
+            p.id === playerId ? { ...p, sipBank: p.sipBank + pack } : p,
           ),
         })
         return true
       },
 
       giftSip: (fromId, toId, sips = 1) => {
+        if (!Number.isFinite(sips) || sips <= 0) return false
+        const n = Math.floor(sips)
         const from = get().players.find((p) => p.id === fromId)
         const to = get().players.find((p) => p.id === toId)
-        if (!from || !to || from.sipBank < sips || fromId === toId) return false
+        if (!from || !to || from.sipBank < n || fromId === toId) return false
         set({
           players: get().players.map((p) => {
-            if (p.id === fromId) return { ...p, sipBank: p.sipBank - sips }
-            if (p.id === toId) return { ...p, totalSips: p.totalSips + sips }
+            if (p.id === fromId) return { ...p, sipBank: p.sipBank - n }
+            if (p.id === toId) return { ...p, totalSips: p.totalSips + n }
             return p
           }),
           lastPenalty: {
             playerId: toId,
-            sips,
-            reason: `${from.name} t’offre ${sips} gorgée${sips > 1 ? 's' : ''} (boutique)`,
+            sips: n,
+            reason: `${from.name} t’offre ${n} gorgée${n > 1 ? 's' : ''} (boutique)`,
           },
           sipHistory: [
             {
               id: uid(),
               at: Date.now(),
               playerId: toId,
-              sips,
+              sips: n,
               reason: `Cadeau de ${from.name}`,
             },
             ...get().sipHistory,
@@ -319,6 +327,7 @@ export const usePartyStore = create<PartyState>()(
       },
 
       placeSideBet: (playerId, offerId, stake, payout) => {
+        if (!Number.isFinite(stake) || stake <= 0 || !Number.isFinite(payout) || payout <= 0) return false
         if (!get().spendCoins(playerId, stake)) return false
         set({
           activeBets: [
