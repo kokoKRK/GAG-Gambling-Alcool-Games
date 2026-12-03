@@ -78,13 +78,27 @@ export function parseBlackjackSync(state: unknown): BlackjackSync | null {
   ) {
     return null
   }
-  if (!t.seats.every((s) => isRecord(s) && typeof s.playerId === 'string' && Array.isArray(s.hand))) {
-    return null
-  }
+  // Forme multi-mains (split) : `seats[].hands[].cards`. L'ancienne forme (`seats[].hand`) est refusée.
+  const validSeat = (s: unknown): boolean =>
+    isRecord(s) &&
+    typeof s.playerId === 'string' &&
+    typeof s.activeHand === 'number' &&
+    Array.isArray(s.hands) &&
+    s.hands.every(
+      (h) => isRecord(h) && Array.isArray(h.cards) && typeof h.bet === 'number' && Number.isFinite(h.bet),
+    )
+  if (!t.seats.every(validSeat)) return null
+  const validResult = (r: unknown): boolean =>
+    isRecord(r) && typeof r.playerId === 'string' && typeof r.handIndex === 'number'
+  if (!t.results.every(validResult)) return null
   return {
     rev: revOf(state.rev),
     by: typeof state.by === 'string' ? state.by : '',
-    table: t as unknown as BlackjackTable,
+    table: {
+      ...(t as unknown as BlackjackTable),
+      shoeDecks: typeof t.shoeDecks === 'number' && t.shoeDecks >= 1 ? t.shoeDecks : 6,
+      reshuffled: t.reshuffled === true,
+    },
     bets: numberRecord(state.bets),
   }
 }

@@ -32,7 +32,7 @@ export function RulesDrawer() {
               <h3>Mises et gains</h3>
               <p>Toutes les mises, pertes et récompenses sont réglées directement en GAG$.</p>
               <h3>Blackjack</h3>
-              <p>Battre le croupier sans dépasser 21. Doubler autorisé sur 2 cartes. BJ naturel 3:2.</p>
+              <p>Battre le croupier sans dépasser 21. Sabot de 6 jeux. Doubler autorisé sur 2 cartes (aussi après split). Split d’une paire (ou de deux cartes valant 10) jusqu’à 4 mains ; As splittés : une carte par main. BJ naturel 3:2 (pas après split).</p>
               <h3>Roulette</h3>
               <p>Européenne (0–36). Rouge/noir, pair/impair, douzaines, plein.</p>
               <h3>Poker</h3>

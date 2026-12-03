@@ -1,0 +1,188 @@
+.tableTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dealerArea {
+  flex: 1;
+  min-width: 0;
+}
+
+/* --- Sabot --------------------------------------------------------------- */
+
+.shoe {
+  position: relative;
+  flex: none;
+  width: 92px;
+  height: 118px;
+  margin-right: 0.25rem;
+}
+
+.shoeStack {
+  position: absolute;
+  inset: 0 0 18px 0;
+}
+
+.shoeCard {
+  position: absolute;
+  width: 62px;
+  height: 88px;
+  border-radius: 9px;
+  border: 2px solid var(--brass);
+  background:
+    repeating-linear-gradient(45deg, rgba(201, 162, 39, 0.18) 0 4px, transparent 4px 8px),
+    linear-gradient(160deg, var(--oxblood, #4a1017) 0%, #1a0508 100%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+.shoeCard:nth-child(1) {
+  left: 0;
+  top: 10px;
+}
+.shoeCard:nth-child(2) {
+  left: 5px;
+  top: 6px;
+}
+.shoeCard:nth-child(3) {
+  left: 10px;
+  top: 2px;
+}
+
+.shoeMono {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--brass-soft, #e3c565);
+}
+
+.shoeCount {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ivory);
+  background: rgba(10, 10, 11, 0.55);
+  border: 1px solid rgba(201, 162, 39, 0.3);
+  border-radius: 999px;
+  padding: 0.1rem 0.4rem;
+}
+
+.shoeLow .shoeCount {
+  color: var(--brass-soft, #e3c565);
+  border-color: var(--brass);
+}
+
+.shoeStack {
+  animation: shoePulse 0.5s ease-out;
+}
+
+@keyframes shoePulse {
+  0% {
+    transform: translateX(0);
+  }
+  35% {
+    transform: translateX(-4px) rotate(-1.5deg);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/* --- Carte qui sort du sabot --------------------------------------------- */
+
+.dealtPending {
+  visibility: hidden;
+}
+
+.dealt {
+  display: inline-block;
+  animation: dealFromShoe 0.55s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+@keyframes dealFromShoe {
+  0% {
+    opacity: 0;
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) rotate(-14deg) scale(0.7);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dealt {
+    animation: none;
+  }
+  .shoeStack {
+    animation: none;
+  }
+}
+
+/* --- Mains / split ------------------------------------------------------- */
+
+.hands {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.hand {
+  padding: 0.35rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+}
+
+.handActive {
+  border-color: rgba(201, 162, 39, 0.55);
+  background: rgba(201, 162, 39, 0.07);
+}
+
+.handMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.handLabel {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 162, 39, 0.4);
+  color: var(--brass-soft, #e3c565);
+}
+
+.rulesHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.disabledHint {
+  margin: 0;
+  color: var(--brass-soft, #e3c565);
+  font-size: 0.82rem;
+}

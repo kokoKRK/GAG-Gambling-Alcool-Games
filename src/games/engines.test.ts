@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { createTable, dealInitial, handValue, placeBets, playerHit, playerStand, resolveDealer } from './blackjack'
+import {
+  canSplit,
+  createShoe,
+  createTable,
+  dealInitial,
+  handValue,
+  MAX_HANDS,
+  placeBets,
+  playerDouble,
+  playerHit,
+  playerSplit,
+  playerStand,
+  resolveDealer,
+  settleRound,
+  SHOE_RESHUFFLE_AT,
+  shoeCount,
+  type BlackjackHand,
+  type BlackjackTable,
+} from './blackjack'
+import type { Card, Rank } from './cards'
 import { colorOf, settleBets, spin } from './roulette'
 import { chipsToSips } from '../lib/sip'
 
@@ -47,7 +66,7 @@ describe('blackjack', () => {
       ...table,
       phase: 'playing',
       activeSeat: 0,
-      seats: [{ playerId: 'a', hand: [{ suit: '♠', rank: 'K' }, { suit: '♥', rank: '9' }], bet: 10, done: false, busted: false, doubled: false, stood: false }],
+      seats: [{ playerId: 'a', bet: 10, activeHand: 0, hands: [hand(['K', '9'], 10)] }],
       dealer: [{ suit: '♦', rank: '7' }, { suit: '♣', rank: '2' }],
       deck: [
         { suit: '♠', rank: '5' },
@@ -56,8 +75,151 @@ describe('blackjack', () => {
       ],
     }
     table = playerHit(table, () => 0)
-    expect(table.seats[0].busted).toBe(true)
-    expect(handValue(table.seats[0].hand).total).toBeGreaterThan(21)
+    expect(table.seats[0].hands[0].busted).toBe(true)
+    expect(handValue(table.seats[0].hands[0].cards).total).toBeGreaterThan(21)
+  })
+
+  it('crée un sabot de 6 jeux mélangé', () => {
+    const shoe = createShoe(6)
+    expect(shoe).toHaveLength(312)
+    expect(shoe.filter((c) => c.rank === 'A' && c.suit === '♠')).toHaveLength(6)
+    expect(shoeCount(createTable(['a']))).toBe(312)
+  })
+
+  it('conserve le sabot entre manches et le remélange sous le seuil de coupe', () => {
+    let table = createTable(['a'])
+    table = dealInitial(placeBets(table, { a: 10 }))
+    expect(table.reshuffled).toBe(false)
+    expect(shoeCount(table)).toBe(312 - 4)
+
+    const lowShoe = createTable(['a'], Math.random, createShoe(6).slice(0, SHOE_RESHUFFLE_AT - 1))
+    const dealt = dealInitial(placeBets(lowShoe, { a: 10 }))
+    expect(dealt.reshuffled).toBe(true)
+    expect(shoeCount(dealt)).toBe(312 - 4)
+  })
+})
+
+const card = (rank: Rank, suit: Card['suit'] = '♠'): Card => ({ rank, suit })
+
+function hand(ranks: Rank[], bet: number, extra: Partial<BlackjackHand> = {}): BlackjackHand {
+  return {
+    cards: ranks.map((r) => card(r)),
+    bet,
+    done: false,
+    busted: false,
+    doubled: false,
+    stood: false,
+    fromSplit: false,
+    splitAces: false,
+    ...extra,
+  }
+}
+
+function playing(
+  hands: BlackjackHand[][],
+  deckRanks: Rank[],
+  dealer: Rank[] = ['10', '7'],
+): BlackjackTable {
+  return {
+    ...createTable(hands.map((_, i) => `p${i}`)),
+    phase: 'playing',
+    activeSeat: 0,
+    seats: hands.map((h, i) => ({ playerId: `p${i}`, bet: h[0].bet, activeHand: 0, hands: h })),
+    dealer: dealer.map((r) => card(r, '♦')),
+    deck: deckRanks.map((r) => card(r, '♣')),
+  }
+}
+
+describe('blackjack split', () => {
+  it('split une paire en deux mains de mise égale, une carte chacune', () => {
+    let table = playing([[hand(['8', '8'], 20)]], ['3', '2', '9'])
+    expect(canSplit(table)).toBe(true)
+    table = playerSplit(table)
+    const hands = table.seats[0].hands
+    expect(hands).toHaveLength(2)
+    expect(hands.map((h) => h.bet)).toEqual([20, 20])
+    expect(hands[0].cards.map((c) => c.rank)).toEqual(['8', '3'])
+    expect(hands[1].cards.map((c) => c.rank)).toEqual(['8', '2'])
+    expect(hands.every((h) => h.fromSplit)).toBe(true)
+    expect(table.seats[0].activeHand).toBe(0)
+    expect(table.phase).toBe('playing')
+  })
+
+  it('autorise le split de deux cartes valant 10 (10 + K)', () => {
+    expect(canSplit(playing([[hand(['10', 'K'], 10)]], ['2', '3']))).toBe(true)
+    expect(canSplit(playing([[hand(['9', 'K'], 10)]], ['2', '3']))).toBe(false)
+    expect(canSplit(playing([[hand(['8', '8', '2'], 10)]], ['2', '3']))).toBe(false)
+  })
+
+  it('plafonne à 4 mains par joueur', () => {
+    let table = playing([[hand(['8', '8'], 10)]], ['8', '8', '8', '8', '8', '8', '2', '3'])
+    table = playerSplit(table) // 2 mains : 8+8 | 8+8
+    expect(table.seats[0].hands).toHaveLength(2)
+    table = playerSplit(table) // 3 mains
+    table = playerSplit(table) // 4 mains
+    expect(table.seats[0].hands).toHaveLength(MAX_HANDS)
+    expect(canSplit(table)).toBe(false)
+    const frozen = playerSplit(table)
+    expect(frozen).toBe(table)
+  })
+
+  it('split d’As : une carte par main puis mains terminées, joueur suivant', () => {
+    let table = playing(
+      [[hand(['A', 'A'], 10)], [hand(['9', '7'], 10)]],
+      ['5', 'K'],
+    )
+    table = playerSplit(table)
+    const hands = table.seats[0].hands
+    expect(hands.every((h) => h.splitAces && h.done)).toBe(true)
+    expect(hands[0].cards).toHaveLength(2)
+    expect(hands[1].cards).toHaveLength(2)
+    expect(table.activeSeat).toBe(1)
+    // le 21 (A + K) après split n'est pas un blackjack naturel
+    const settled = settleRound({ ...table, dealer: [card('10'), card('8')] })
+    const ak = settled.results.find((r) => r.playerId === 'p0' && r.handIndex === 1)
+    expect(ak?.outcome).toBe('win')
+    expect(ak?.delta).toBe(10)
+  })
+
+  it('double après split sur une main de 2 cartes, mais pas sur As splittés', () => {
+    let table = playing([[hand(['8', '8'], 10)]], ['3', '2', '10'])
+    table = playerSplit(table)
+    table = playerDouble(table)
+    const first = table.seats[0].hands[0]
+    expect(first.doubled).toBe(true)
+    expect(first.bet).toBe(20)
+    expect(first.done).toBe(true)
+    expect(table.seats[0].activeHand).toBe(1)
+
+    let aces = playing([[hand(['A', 'A'], 10)]], ['4', '5'])
+    aces = playerSplit(aces)
+    expect(aces.phase).toBe('dealer') // les deux mains d'As sont terminées
+    expect(playerDouble(aces)).toBe(aces)
+  })
+
+  it('enchaîne les mains d’un joueur avant de passer au suivant', () => {
+    let table = playing([[hand(['8', '8'], 10)], [hand(['9', '7'], 10)]], ['3', '2', '4'])
+    table = playerSplit(table)
+    table = playerStand(table)
+    expect(table.activeSeat).toBe(0)
+    expect(table.seats[0].activeHand).toBe(1)
+    table = playerStand(table)
+    expect(table.activeSeat).toBe(1)
+    table = playerStand(table)
+    expect(table.phase).toBe('dealer')
+  })
+
+  it('règle une entrée de résultat par main', () => {
+    let table = playing([[hand(['8', '8'], 10)]], ['10', '3'], ['10', '9'])
+    table = playerSplit(table) // 18 | 11
+    table = playerStand(table)
+    table = playerStand(table)
+    const settled = resolveDealer(table)
+    expect(settled.results).toHaveLength(2)
+    expect(settled.results.map((r) => r.handIndex)).toEqual([0, 1])
+    expect(settled.results[0].outcome).toBe('lose') // 18 < 19
+    expect(settled.results[1].outcome).toBe('lose') // 11 < 19
+    expect(settled.results.reduce((s, r) => s + r.delta, 0)).toBe(-20)
   })
 })
 

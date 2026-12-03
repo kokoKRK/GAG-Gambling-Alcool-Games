@@ -16,6 +16,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useMatchStore, type MatchPhase } from '../../store/matchStore'
 import { useRoomStore } from '../../store/roomStore'
 import { playDeal, playWin } from '../../lib/sound'
+import { applyWallets, parseWallets, withWallets } from '../../lib/walletSync'
 import { TurnBanner } from '../TurnBanner'
 import { CasinoChip, ChipStack, CHIP_VALUE_COLORS } from '../CasinoChip'
 import { SipGiftBar } from '../SipGiftBar'
@@ -203,6 +204,8 @@ export function RouletteTable() {
       spinId.current = nextSpinId
       if (!isHost) playDeal()
     }
+    const wallets = parseWallets(matchState.wallets)
+    if (wallets) applyWallets(wallets)
   }, [onlineRoulette, matchState, isHost])
 
   function syncOnline(
@@ -212,12 +215,15 @@ export function RouletteTable() {
     phase: MatchPhase,
   ) {
     if (!onlineRoulette) return
-    void patchMatch(phase, {
-      bets: nextBets,
-      resultNumber,
-      spinning: isSpinning,
-      spinId: spinId.current,
-    })
+    void patchMatch(
+      phase,
+      withWallets({
+        bets: nextBets,
+        resultNumber,
+        spinning: isSpinning,
+        spinId: spinId.current,
+      }),
+    )
   }
 
   useEffect(() => {

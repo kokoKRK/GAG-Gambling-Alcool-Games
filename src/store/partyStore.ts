@@ -5,6 +5,7 @@ import { PLAYER_COLORS } from '../lib/playerColors'
 import type { RoomPlayerInput } from '../lib/roomParty'
 import { CARD_SKINS, STARTING_COINS } from '../shop/catalog'
 import type { ChipSkinId, SkinId } from '../shop/types'
+import { notifyWalletChange } from '../lib/walletSync'
 
 export type GameId = 'lobby' | 'blackjack' | 'roulette' | 'poker' | 'shop'
 
@@ -297,9 +298,12 @@ export const usePartyStore = create<PartyState>()(
       applyChipDelta: (playerId, delta, reason = 'Résultat de manche') => {
         const state = get()
         let penalty: { playerId: string; sips: number; reason: string } | undefined
+        let changed = false
         const players = state.players.map((p) => {
           if (p.id !== playerId) return p
           const applied = delta < 0 ? -Math.min(p.coins, -delta) : delta
+          if (applied === 0 && delta !== 0) return p
+          changed = true
           const coins = Math.max(0, p.coins + applied)
           if (applied < 0) penalty = { playerId, sips: 1, reason }
           return {
@@ -313,6 +317,7 @@ export const usePartyStore = create<PartyState>()(
 
         if (!penalty) {
           set({ players })
+          if (changed) notifyWalletChange()
           return
         }
 
@@ -330,6 +335,7 @@ export const usePartyStore = create<PartyState>()(
         } else {
           set({ players, penaltyQueue: [...state.penaltyQueue, penalty], sipHistory })
         }
+        if (changed) notifyWalletChange()
       },
 
       clearPenalty: () => {
@@ -357,11 +363,13 @@ export const usePartyStore = create<PartyState>()(
         const n = Math.floor(amount)
         const p = get().players.find((x) => x.id === playerId)
         if (!p || p.coins < n) return false
+        const next = p.coins - n
         set({
           players: get().players.map((x) =>
-            x.id === playerId ? { ...x, coins: x.coins - n, chips: x.coins - n } : x,
+            x.id === playerId ? { ...x, coins: next, chips: next } : x,
           ),
         })
+        notifyWalletChange()
         return true
       },
 

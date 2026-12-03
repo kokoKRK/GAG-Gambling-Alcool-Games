@@ -207,6 +207,26 @@ function subscribe(roomId: string): void {
         useRoomStore.setState({ room: next })
       },
     )
+    // Banque live : GAG$ des co-membres (policy profiles_select_room_mates)
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'profiles' },
+      (payload) => {
+        const row = payload.new as { id?: string; coins?: number }
+        if (!row?.id || typeof row.coins !== 'number') return
+        const { members } = useRoomStore.getState()
+        if (!members.some((m) => m.user_id === row.id)) return
+        const coins = Math.max(0, Math.floor(row.coins))
+        useRoomStore.setState({
+          members: members.map((m) => (m.user_id === row.id ? { ...m, coins } : m)),
+        })
+        usePartyStore.setState((s) => ({
+          players: s.players.map((p) =>
+            p.id === row.id ? { ...p, coins, chips: coins } : p,
+          ),
+        }))
+      },
+    )
     .subscribe()
 }
 
@@ -396,7 +416,19 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     }
     // Ignorer une réponse tardive d'un salon quitté entre-temps
     if (get().room?.id !== room.id) return
-    set({ members: (data as Array<Record<string, unknown>>).map(toMember) })
+    const members = (data as Array<Record<string, unknown>>).map(toMember)
+    set({ members })
+    // Aligne les soldes GAG$ des joueurs déjà à table
+    const byId = Object.fromEntries(
+      members.filter((m) => typeof m.coins === 'number').map((m) => [m.user_id, m.coins as number]),
+    )
+    if (Object.keys(byId).length) {
+      usePartyStore.setState((s) => ({
+        players: s.players.map((p) =>
+          byId[p.id] !== undefined ? { ...p, coins: byId[p.id], chips: byId[p.id] } : p,
+        ),
+      }))
+    }
   },
 }))
 
