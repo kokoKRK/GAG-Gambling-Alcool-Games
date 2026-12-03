@@ -81,6 +81,27 @@
   cursor: not-allowed;
 }
 
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.presets button {
+  border: 1px solid rgba(201, 162, 39, 0.35);
+  background: transparent;
+  color: var(--ivory);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.75rem;
+  font-weight: 600;
+}
+
+.presets button:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
 .settings {
   display: grid;
   gap: 0.75rem;

@@ -62,6 +62,36 @@ export function Lobby() {
         </div>
       </form>
 
+      <div className={styles.presets} role="group" aria-label="Intensité">
+        <button
+          type="button"
+          onClick={() => {
+            setStartingChips(800)
+            setChipsPerSip(40)
+          }}
+        >
+          Soft
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setStartingChips(500)
+            setChipsPerSip(25)
+          }}
+        >
+          Classique
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setStartingChips(300)
+            setChipsPerSip(15)
+          }}
+        >
+          Hardcore
+        </button>
+      </div>
+
       <div className={styles.settings}>
         <div>
           <label className={styles.label} htmlFor="chips">
