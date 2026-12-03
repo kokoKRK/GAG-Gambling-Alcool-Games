@@ -135,8 +135,7 @@ function remoteBets(value: unknown): RouletteBet[] {
 export function RouletteTable() {
   const players = usePartyStore((s) => s.players)
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
-  const setActiveGame = usePartyStore((s) => s.setActiveGame)
-  const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+  const setScreen = usePartyStore((s) => s.setScreen)
   const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
   const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
   const room = useRoomStore((s) => s.room)
@@ -263,13 +262,13 @@ export function RouletteTable() {
 
   function addBet(kind: BetKind, value?: number) {
     if (spinning || !actor) return
-    const available = actor.chips - (staked.get(actor.id) ?? 0)
+    const available = actor.coins - (staked.get(actor.id) ?? 0)
     if (amount <= 0) return
     if (amount > available) {
       setNotice(
         available > 0
-          ? `${actor.name} n’a plus que ${available} jeton${available > 1 ? 's' : ''} disponible${available > 1 ? 's' : ''}.`
-          : `${actor.name} n’a plus de jetons à miser.`,
+          ? `${actor.name} n’a plus que ${available} ${CURRENCY} disponibles.`
+          : `${actor.name} n’a plus de ${CURRENCY} à miser.`,
       )
       return
     }
@@ -335,13 +334,13 @@ export function RouletteTable() {
     timer.current = window.setTimeout(() => {
       setResult(res)
       setHistory((h) => [res.number, ...h].slice(0, HISTORY_MAX))
-      const settled = settleBets(snapshot, res, chipsPerSip)
+      const settled = settleBets(snapshot, res)
       for (const s of settled) {
         if (s.delta !== 0) {
           applyChipDelta(
             s.playerId,
             s.delta,
-            s.delta < 0 ? `Roulette — bois ${s.sips} gorgée(s)` : 'Roulette gagnée',
+            s.delta < 0 ? 'Roulette — mise perdue' : 'Roulette gagnée',
           )
         }
         if (s.delta > 0) playWin()
@@ -389,7 +388,7 @@ export function RouletteTable() {
                 className={local.chipMark}
                 style={pcStyle(player.color)}
                 data-level={a >= 100 ? 3 : a >= 25 ? 2 : 1}
-                title={`${player.name} : ${a} jetons`}
+                title={`${player.name} : ${a} ${CURRENCY}`}
               >
                 <b>{initialOf(player)}</b>
                 <i>{compact(a)}</i>
@@ -487,20 +486,18 @@ export function RouletteTable() {
       : 'Faites vos jeux'
 
   const wheelStyle = { '--spin-ms': `${spinMs}ms` } as CSSProperties
-  const actorAvailable = actor ? actor.chips - (staked.get(actor.id) ?? 0) : 0
+  const actorAvailable = actor ? actor.coins - (staked.get(actor.id) ?? 0) : 0
 
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
-        <button type="button" className={styles.link} onClick={() => setActiveGame('lobby')}>
-          ← Lobby
+        <button type="button" className={styles.link} onClick={() => setScreen('online')}>
+          ← Salon
         </button>
-        <p className={styles.hint}>
-          Roulette européenne · 0 vert · {chipsPerSip} jetons ≈ 1 gorgée
-        </p>
+        <p className={styles.hint}>Roulette européenne · 0 vert · mises en {CURRENCY}</p>
       </div>
 
-      <TurnBanner name={actor?.name} hint="Pose tes jetons sur le tapis, puis lance la bille" />
+      <TurnBanner name={actor?.name} hint="Place tes mises, puis lance la bille" />
 
       <section className={local.table} aria-labelledby="roulette-title">
         <header className={local.head}>
@@ -615,7 +612,7 @@ export function RouletteTable() {
               ))}
             </ol>
 
-            <div className={local.tray} role="group" aria-label="Valeur du jeton">
+            <div className={local.tray} role="group" aria-label="Montant de la mise">
               {DENOMS.map((d) => (
                 <button
                   key={d}
@@ -624,7 +621,7 @@ export function RouletteTable() {
                   style={pcStyle(actor?.color ?? '#c9a227')}
                   onClick={() => setAmount(d)}
                   aria-pressed={amount === d}
-                  aria-label={`Jeton de ${d}`}
+                  aria-label={`Mise de ${d} ${CURRENCY}`}
                 >
                   <span>{d}</span>
                 </button>
@@ -654,8 +651,8 @@ export function RouletteTable() {
             <p className={local.notice} role="status">
               {notice ||
                 (actor
-                  ? `${actor.name} : ${actorAvailable} jeton${actorAvailable > 1 ? 's' : ''} disponible${actorAvailable > 1 ? 's' : ''} · mise ${amount}`
-                  : 'Ajoute des joueurs depuis le lobby pour miser.')}
+                  ? `${actor.name} : ${actorAvailable} ${CURRENCY} disponibles · mise ${amount} ${CURRENCY}`
+                  : 'Rejoins un salon en ligne pour miser.')}
             </p>
           </div>
         </div>
@@ -695,16 +692,14 @@ export function RouletteTable() {
                       <span className={local.gag} title={`${CURRENCY} de ${p.name}`}>
                         {p.coins.toLocaleString('fr-FR')} <small>{CURRENCY}</small>
                       </span>
-                      <span className={local.seatMeta}>
-                        {p.chips} jeton{p.chips > 1 ? 's' : ''}
-                        {inPlay > 0 && <> · en jeu {inPlay}</>}
-                      </span>
+                      {inPlay > 0 && (
+                        <span className={local.seatMeta}>Mise en jeu : {inPlay} {CURRENCY}</span>
+                      )}
                     </span>
                     {round && round.delta !== 0 && (
                       <span className={`${local.delta} ${round.delta > 0 ? local.gain : local.loss}`}>
                         {round.delta > 0 ? '+' : '−'}
-                        {Math.abs(round.delta)}
-                        {round.sips > 0 && <small>{round.sips} gorgée{round.sips > 1 ? 's' : ''}</small>}
+                        {Math.abs(round.delta)} {CURRENCY}
                       </span>
                     )}
                   </button>

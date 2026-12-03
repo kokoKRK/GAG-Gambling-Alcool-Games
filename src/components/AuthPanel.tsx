@@ -56,8 +56,7 @@ export function AuthPanel() {
       {!supabaseConfigured && (
         <p className={styles.warn}>
           Mode local : configure <code>VITE_SUPABASE_URL</code> et{' '}
-          <code>VITE_SUPABASE_ANON_KEY</code> (voir docs/BACKEND.md). Le lobby hors-ligne reste
-          jouable.
+          <code>VITE_SUPABASE_ANON_KEY</code> (voir docs/BACKEND.md). Les salons en ligne nécessitent Supabase.
         </p>
       )}
 

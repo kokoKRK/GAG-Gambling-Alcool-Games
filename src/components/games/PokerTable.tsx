@@ -22,8 +22,7 @@ import styles from './TableShared.module.css'
 export function PokerTable() {
   const players = usePartyStore((s) => s.players)
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
-  const setActiveGame = usePartyStore((s) => s.setActiveGame)
-  const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+  const setScreen = usePartyStore((s) => s.setScreen)
   const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
   const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
 
@@ -64,9 +63,7 @@ export function PokerTable() {
         applyChipDelta(
           pr.playerId,
           delta,
-          delta < 0
-            ? `Poker — ${pr.sips || Math.max(1, Math.ceil(-delta / chipsPerSip))} gorgée(s)`
-            : 'Poker — pot remporté',
+          delta < 0 ? 'Poker — mise perdue' : 'Poker — pot remporté',
         )
       }
     }
@@ -137,21 +134,20 @@ export function PokerTable() {
     const base =
       table ??
       createPokerTable({
-        players: players.map((p) => ({ id: p.id, name: p.name, chips: p.chips })),
-        chipsPerSip,
+        players: players.map((p) => ({ id: p.id, name: p.name, chips: p.coins })),
       })
-    // Resync stacks depuis le lobby avant la main
+    // Resync stacks depuis le salon avant la main
     const synced: PT = {
       ...base,
       players: base.players.map((seat) => {
         const lobby = players.find((p) => p.id === seat.id)
-        return lobby ? { ...seat, chips: lobby.chips } : seat
+        return lobby ? { ...seat, chips: lobby.coins } : seat
       }),
       phase: base.phase === 'waiting' || base.phase === 'settled' ? base.phase : 'settled',
     }
     const started = startHand({ ...synced, phase: synced.phase === 'waiting' ? 'waiting' : 'settled' })
     startChipsRef.current = Object.fromEntries(
-      started.players.map((p) => [p.id, players.find((x) => x.id === p.id)?.chips ?? p.chips]),
+      started.players.map((p) => [p.id, players.find((x) => x.id === p.id)?.coins ?? p.chips]),
     )
     setRaiseTo(started.currentBet + started.minRaise)
     playDeal()
@@ -187,8 +183,8 @@ export function PokerTable() {
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
-        <button type="button" className={styles.link} onClick={() => setActiveGame('lobby')}>
-          ← Lobby
+        <button type="button" className={styles.link} onClick={() => setScreen('online')}>
+          ← Salon
         </button>
         <h1>Poker Hold&apos;em</h1>
         <p className={styles.hint}>Blinds 10/20 · pots annexes · 18+</p>
@@ -249,7 +245,7 @@ export function PokerTable() {
                   ))}
                 </div>
                 <span>
-                  Mise {seat.bet} · Stack {seat.chips}
+                  Mise {seat.bet} GAG$ · Solde {seat.chips} GAG$
                 </span>
               </div>
             )
@@ -337,8 +333,7 @@ export function PokerTable() {
             return (
               <li key={pr.playerId}>
                 {p?.name}: net {pr.net >= 0 ? '+' : ''}
-                {pr.net}
-                {pr.sips ? ` · ${pr.sips} gorgée(s)` : ''}
+                {pr.net} GAG$
               </li>
             )
           })}

@@ -176,6 +176,51 @@ const RAW_CARD_SKINS: readonly Omit<CardSkin, 'blurb'>[] = [
       glow: '0 0 14px rgba(201, 162, 39, 0.25)',
     },
   },
+  {
+    id: 'emerald-velvet',
+    kind: 'skin',
+    name: 'Velours Émeraude',
+    description: 'Feutre émeraude saturé, dos sapin et liseré champagne. Table VIP.',
+    price: 700,
+    rarity: 'rare',
+    isDefault: false,
+    cssClass: 'skin-emerald-velvet',
+    tokens: {
+      feltColor: '#0E4D3A',
+      feltEdge: '#E8D5A3',
+      feltBackground: 'radial-gradient(ellipse at 50% 30%, #1A6B52 0%, #0E4D3A 55%, #083528 100%)',
+      backBackground: 'linear-gradient(150deg, #1B4D3E 0%, #0C2E24 100%)',
+      backAccent: '#E8D5A3',
+      backPattern: 'losanges',
+      faceBackground: '#F7F0E0',
+      faceAccent: '#0E4D3A',
+      faceRed: '#A52129',
+      faceBlack: '#0A0A0B',
+    },
+  },
+  {
+    id: 'midnight-gold',
+    kind: 'skin',
+    name: 'Minuit Doré',
+    description: 'Nuit bleutée, dorures mates et faces ivoire froid. Afterhours.',
+    price: 1300,
+    rarity: 'legendaire',
+    isDefault: false,
+    cssClass: 'skin-midnight-gold',
+    tokens: {
+      feltColor: '#0F1A2E',
+      feltEdge: '#D4AF37',
+      feltBackground: 'radial-gradient(ellipse at 50% 28%, #1A2A48 0%, #0F1A2E 55%, #070D18 100%)',
+      backBackground: 'linear-gradient(145deg, #1A2744 0%, #0A1020 100%)',
+      backAccent: '#D4AF37',
+      backPattern: 'filigrane',
+      faceBackground: '#F3EFE6',
+      faceAccent: '#D4AF37',
+      faceRed: '#B3262E',
+      faceBlack: '#0A0A0B',
+      glow: '0 0 20px rgba(212, 175, 55, 0.3)',
+    },
+  },
 ]
 
 export const CARD_SKINS: readonly CardSkin[] = RAW_CARD_SKINS.map((s) => ({
@@ -312,6 +357,24 @@ const RAW_SIDE_BETS: readonly Omit<SideBet, 'blurb'>[] = [
     payout: 5,
     game: 'poker',
   },
+  {
+    id: 'bet-roulette-zero',
+    kind: 'sideBet',
+    name: 'Zéro Vert',
+    description: 'Parie que la bille tombe sur le 0. Gros risque, gros payout.',
+    price: 30,
+    payout: 12,
+    game: 'roulette',
+  },
+  {
+    id: 'bet-blackjack-bust',
+    kind: 'sideBet',
+    name: 'Bust Collectif',
+    description: 'Parie qu’au moins un joueur dépassera 21 sur la prochaine main.',
+    price: 45,
+    payout: 3,
+    game: 'blackjack',
+  },
 ]
 
 export const SIDE_BETS: readonly SideBet[] = RAW_SIDE_BETS.map((b) => ({
@@ -323,9 +386,9 @@ export const SIDE_BETS: readonly SideBet[] = RAW_SIDE_BETS.map((b) => ({
 // Catalogue global + helpers purs
 // ---------------------------------------------------------------------------
 
+/** Catalogue affiché (GAG$ uniquement — packs gorgées retirés de la boutique). */
 export const SHOP_CATALOG: readonly ShopItem[] = [
   ...CARD_SKINS,
-  ...SIP_PACKS,
   ...BET_BOOSTS,
   ...SIDE_BETS,
 ]

@@ -22,8 +22,7 @@ import styles from './TableShared.module.css'
 export function BlackjackTable() {
   const players = usePartyStore((s) => s.players)
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
-  const setActiveGame = usePartyStore((s) => s.setActiveGame)
-  const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+  const setScreen = usePartyStore((s) => s.setScreen)
   const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
   const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
 
@@ -128,9 +127,7 @@ export function BlackjackTable() {
         applyChipDelta(
           r.playerId,
           r.delta,
-          r.outcome === 'lose'
-            ? `Blackjack perdu (${r.sips} gorgée${r.sips > 1 ? 's' : ''})`
-            : `Blackjack ${r.outcome}`,
+          r.outcome === 'lose' ? 'Blackjack perdu' : `Blackjack ${r.outcome}`,
         )
       }
       if (r.delta > 0) playWin()
@@ -153,11 +150,11 @@ export function BlackjackTable() {
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
-        <button type="button" className={styles.link} onClick={() => setActiveGame('lobby')}>
-          ← Lobby
+        <button type="button" className={styles.link} onClick={() => setScreen('online')}>
+          ← Salon
         </button>
         <h1>Blackjack</h1>
-        <p className={styles.hint}>{chipsPerSip} jetons perdus ≈ 1 gorgée</p>
+        <p className={styles.hint}>Mises et gains en GAG$</p>
       </div>
       <PlayerRail />
       {table.phase === 'playing' && <TurnBanner name={activePlayer?.name} />}
@@ -225,7 +222,7 @@ export function BlackjackTable() {
               <input
                 type="number"
                 min={0}
-                max={p.chips}
+                max={p.coins}
                 step={5}
                 value={betDraft[p.id] ?? 0}
                 disabled={!canAct(p.id)}
@@ -273,16 +270,6 @@ export function BlackjackTable() {
             >
               Doubler (D)
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!activePlayer) return
-                applyChipDelta(activePlayer.id, -1, 'Règle maison : refuse de doubler → 1 gorgée')
-              }}
-              title="Si tu refuses le double sur une main à doubler, bois 1 gorgée"
-            >
-              Refuser le double (1 gorgée)
-            </button>
           </div>
         </div>
       ) : null}
@@ -294,8 +281,7 @@ export function BlackjackTable() {
             return (
               <li key={r.playerId}>
                 {p?.name}: {r.outcome} ({r.delta >= 0 ? '+' : ''}
-                {r.delta}
-                {r.sips ? ` · ${r.sips} gorgée(s)` : ''})
+                {r.delta} GAG$)
               </li>
             )
           })}

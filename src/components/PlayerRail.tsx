@@ -19,8 +19,7 @@ export function PlayerRail() {
             <span className={styles.name}>{p.name}</span>
             {isTurn && <span className={styles.badge}>Tour</span>}
             <span className={styles.stats} title={`${CURRENCY} personnels de ${p.name}`}>
-              {p.chips}✦ · {p.coins.toLocaleString('fr-FR')} {CURRENCY} · {p.totalSips}g
-              {p.sipBank > 0 ? ` · stock ${p.sipBank}` : ''}
+              {p.coins.toLocaleString('fr-FR')} {CURRENCY}
             </span>
           </div>
         )

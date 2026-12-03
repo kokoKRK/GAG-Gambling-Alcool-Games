@@ -11,9 +11,9 @@ describe('roomMembersToPlayers', () => {
     const out = roomMembersToPlayers(members, { myId: 'u1', myCoins: 999, fallbackChips: 500 })
     expect(out.map((p) => p.id)).toEqual(['u1', 'u2'])
     expect(out[0].coins).toBe(999) // profil connecté prioritaire
-    expect(out[0].chips).toBe(300)
-    expect(out[1].chips).toBe(500) // 0 → jetons de départ
-    expect(out[1].coins).toBeUndefined()
+    expect(out[0].chips).toBe(999) // jetons = GAG$
+    expect(out[1].chips).toBe(500) // GAG$ inconnus → valeur de repli
+    expect(out[1].coins).toBe(500)
     expect(out[1].activeSkin).toBe('x')
     expect(out[1].sipBank).toBe(3)
     expect(out[0].color).not.toBe(out[1].color)

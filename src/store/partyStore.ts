@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { applyDailyReset, DAILY_COINS, todayLocalISO } from '../lib/economy'
+import { applyDailyReset, todayLocalISO } from '../lib/economy'
 import { PLAYER_COLORS } from '../lib/playerColors'
 import type { RoomPlayerInput } from '../lib/roomParty'
 import { CARD_SKINS, STARTING_COINS } from '../shop/catalog'
@@ -39,7 +39,7 @@ export interface ActiveSideBet {
   payout: number
 }
 
-export type Screen = 'age-gate' | 'home' | 'lobby' | 'table' | 'shop' | 'auth' | 'online'
+export type Screen = 'age-gate' | 'home' | 'table' | 'shop' | 'auth' | 'online'
 
 interface PartyState {
   ageVerified: boolean
@@ -57,11 +57,11 @@ interface PartyState {
   focusPlayerId: string | null
   /** Table en ligne : `players` vient des membres du salon (non persisté). */
   onlineMode: boolean
-  /** Joueurs du lobby local mis de côté pendant une table en ligne. */
+  /** Joueurs locaux mis de côté pendant une table en ligne. */
   offlineBackup: Player[] | null
   /** Remplace les joueurs par ceux du salon (idempotent : garde jetons/gorgées déjà en jeu). */
   enterOnlineParty: (players: RoomPlayerInput[], focusId: string | null) => void
-  /** Restaure le lobby local. */
+  /** Restaure les joueurs locaux. */
   exitOnlineParty: () => void
   verifyAge: () => void
   setScreen: (screen: Screen) => void
@@ -100,8 +100,6 @@ interface PartyState {
 /** État local non fiable — ne jamais l'envoyer comme vérité au backend. */
 const HEX = /^#[0-9a-fA-F]{6}$/
 const MAX_COINS = 1_000_000
-const MAX_CHIPS = 50_000
-
 function uid() {
   return crypto.randomUUID().slice(0, 8)
 }
@@ -121,13 +119,14 @@ function migratePlayer(p: Partial<Player> & { id: string; name: string }): Playe
       : ownedSkins[0]
   const color =
     typeof p.color === 'string' && HEX.test(p.color) ? p.color : PLAYER_COLORS[0]
+  const coins = clampInt(p.coins ?? p.chips, 0, MAX_COINS, STARTING_COINS)
   const base: Player = {
     id: typeof p.id === 'string' && p.id ? p.id.slice(0, 36) : uid(),
     name: String(p.name ?? 'Joueur').trim().slice(0, 16) || 'Joueur',
-    chips: clampInt(p.chips, 0, MAX_CHIPS, 500),
+    chips: coins,
     totalSips: clampInt(p.totalSips, 0, 10_000, 0),
     color,
-    coins: clampInt(p.coins, 0, MAX_COINS, STARTING_COINS),
+    coins,
     sipBank: clampInt(p.sipBank, 0, 10_000, 0),
     ownedSkins: ownedSkins as Player['ownedSkins'],
     activeSkin: active as Player['activeSkin'],
@@ -136,7 +135,8 @@ function migratePlayer(p: Partial<Player> & { id: string; name: string }): Playe
         ? p.lastDailyReset
         : todayLocalISO(),
   }
-  return applyDailyReset(base)
+  const reset = applyDailyReset(base)
+  return { ...reset, chips: reset.coins }
 }
 
 export const usePartyStore = create<PartyState>()(
@@ -212,17 +212,22 @@ export const usePartyStore = create<PartyState>()(
       },
 
       verifyAge: () => set({ ageVerified: true, screen: 'home' }),
-      setScreen: (screen) => set({ screen }),
+      setScreen: (screen) =>
+        // Compat : l'ancien écran « lobby » n'existe plus → salon en ligne
+        set({ screen: (screen as string) === 'lobby' ? 'online' : screen }),
       setActiveGame: (game) =>
         set({
           activeGame: game,
-          screen: game === 'lobby' ? 'lobby' : game === 'shop' ? 'shop' : 'table',
+          screen: game === 'lobby' ? 'online' : game === 'shop' ? 'shop' : 'table',
         }),
       setTurnPlayer: (id) => set({ turnPlayerId: id }),
       setFocusPlayer: (id) => set({ focusPlayerId: id }),
 
       ensureDailyResets: () => {
-        const players = get().players.map((p) => applyDailyReset(p))
+        const players = get().players.map((p) => {
+          const reset = applyDailyReset(p)
+          return { ...reset, chips: reset.coins }
+        })
         set({ players })
       },
 
@@ -238,7 +243,7 @@ export const usePartyStore = create<PartyState>()(
           chips: startingChips,
           totalSips: 0,
           color: PLAYER_COLORS[players.length % PLAYER_COLORS.length],
-          coins: DAILY_COINS,
+          coins: startingChips,
           sipBank: 0,
           ownedSkins: ['felt-classic'],
           activeSkin: 'felt-classic',
@@ -263,7 +268,7 @@ export const usePartyStore = create<PartyState>()(
             ...p,
             chips: startingChips,
             totalSips: 0,
-            coins: DAILY_COINS,
+            coins: startingChips,
             sipBank: 0,
             lastDailyReset: todayLocalISO(),
           })),
@@ -279,20 +284,16 @@ export const usePartyStore = create<PartyState>()(
         let penalty: { playerId: string; sips: number; reason: string } | undefined
         const players = state.players.map((p) => {
           if (p.id !== playerId) return p
-          const lost = delta < 0 ? Math.min(p.chips, -delta) : 0
-          const nextChips = Math.max(0, p.chips + delta)
-          let totalSips = p.totalSips
-          let coins = p.coins
-          if (lost > 0) {
-            const sips = Math.max(1, Math.ceil(lost / state.chipsPerSip))
-            totalSips += sips
-            penalty = { playerId, sips, reason }
+          const applied = delta < 0 ? -Math.min(p.coins, -delta) : delta
+          const coins = Math.max(0, p.coins + applied)
+          if (applied < 0) penalty = { playerId, sips: 1, reason }
+          return {
+            ...p,
+            coins,
+            // Alias de compatibilité pour les moteurs de jeu.
+            chips: coins,
+            totalSips: p.totalSips + (applied < 0 ? 1 : 0),
           }
-          // Gains de jetons → un peu de GAG$
-          if (delta > 0) {
-            coins += Math.max(1, Math.floor(delta / 10))
-          }
-          return { ...p, chips: nextChips, totalSips, coins }
         })
 
         if (!penalty) {
@@ -331,7 +332,7 @@ export const usePartyStore = create<PartyState>()(
         const n = Math.floor(amount)
         set({
           players: get().players.map((p) =>
-            p.id === playerId ? { ...p, coins: p.coins + n } : p,
+            p.id === playerId ? { ...p, coins: p.coins + n, chips: p.coins + n } : p,
           ),
         })
       },
@@ -343,7 +344,7 @@ export const usePartyStore = create<PartyState>()(
         if (!p || p.coins < n) return false
         set({
           players: get().players.map((x) =>
-            x.id === playerId ? { ...x, coins: x.coins - n } : x,
+            x.id === playerId ? { ...x, coins: x.coins - n, chips: x.coins - n } : x,
           ),
         })
         return true
@@ -360,6 +361,7 @@ export const usePartyStore = create<PartyState>()(
             return {
               ...x,
               coins: x.coins - price,
+              chips: x.coins - price,
               ownedSkins: [...x.ownedSkins, skinId],
               activeSkin: skinId,
             }
@@ -404,6 +406,7 @@ export const usePartyStore = create<PartyState>()(
               ? {
                   ...player,
                   coins: clampInt(profile.coins, 0, MAX_COINS, player.coins),
+                  chips: clampInt(profile.coins, 0, MAX_COINS, player.coins),
                   sipBank: clampInt(profile.sip_bank, 0, 10_000, player.sipBank),
                   ownedSkins: ownedSkins.length ? ownedSkins : ['felt-classic'],
                   activeSkin,
@@ -466,7 +469,7 @@ export const usePartyStore = create<PartyState>()(
             const gain = matched
               .filter((b) => b.playerId === p.id)
               .reduce((sum, b) => sum + b.stake * b.payout, 0)
-            return gain ? { ...p, coins: p.coins + gain } : p
+            return gain ? { ...p, coins: p.coins + gain, chips: p.coins + gain } : p
           })
         }
         const remain = activeBets.filter((b) => !predicate(b))
@@ -484,7 +487,7 @@ export const usePartyStore = create<PartyState>()(
       name: 'gag-party-v2',
       partialize: (s) => ({
         ageVerified: s.ageVerified,
-        // Ne jamais persister les joueurs d'un salon en ligne : le lobby local reste intact
+        // Ne jamais persister les joueurs d'un salon en ligne : les joueurs locaux restent intacts
         players: s.onlineMode && s.offlineBackup ? s.offlineBackup : s.players,
         startingChips: s.startingChips,
         chipsPerSip: s.chipsPerSip,

@@ -147,6 +147,28 @@
   border-radius: 6px;
 }
 
+.emerald {
+  background:
+    radial-gradient(circle at 35% 25%, rgba(232, 213, 163, 0.22), transparent 42%),
+    repeating-linear-gradient(40deg, #0e4d3a 0 8px, #083528 8px 16px);
+  border-color: #e8d5a3 !important;
+}
+
+.midnight {
+  background:
+    radial-gradient(circle at 60% 70%, rgba(212, 175, 55, 0.2), transparent 48%),
+    linear-gradient(160deg, #1a2a48 0%, #0a1020 55%, #070d18 100%);
+  border-color: #d4af37 !important;
+}
+
+.midnight::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 6px;
+}
+
 .monogram {
   position: absolute;
   inset: 0;

@@ -80,11 +80,13 @@ function toRoom(row: Record<string, unknown>): Room {
 function toMember(row: Record<string, unknown>): RoomMember {
   const raw = row.profiles
   const profile = (Array.isArray(raw) ? raw[0] : raw) as Record<string, unknown> | null | undefined
+  const coins = profile && typeof profile.coins === 'number' ? profile.coins : null
   return {
     user_id: asString(row.user_id, ''),
     display_name: profile ? asString(profile.display_name, 'Joueur') : 'Joueur',
-    coins: profile && typeof profile.coins === 'number' ? profile.coins : null,
-    chips: asNumber(row.chips, 0),
+    coins,
+    // Alias technique : la ligne room_members.chips n'est plus une seconde cagnotte.
+    chips: coins ?? asNumber(row.chips, 0),
     is_online: row.is_online === true,
     last_seen: typeof row.last_seen === 'string' ? row.last_seen : null,
     active_skin: profile && typeof profile.active_skin === 'string' ? profile.active_skin : null,

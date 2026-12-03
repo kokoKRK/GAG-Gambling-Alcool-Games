@@ -4,7 +4,6 @@ import {
   CARD_SKINS,
   CURRENCY,
   SIDE_BETS,
-  SIP_PACKS,
 } from '../shop/catalog'
 import type { SkinId } from '../shop/types'
 import { usePartyStore } from '../store/partyStore'
@@ -18,11 +17,8 @@ export function Shop() {
   const setScreen = usePartyStore((s) => s.setScreen)
   const buySkin = usePartyStore((s) => s.buySkin)
   const setActiveSkin = usePartyStore((s) => s.setActiveSkin)
-  const buySipPack = usePartyStore((s) => s.buySipPack)
-  const giftSip = usePartyStore((s) => s.giftSip)
   const placeSideBet = usePartyStore((s) => s.placeSideBet)
   const spendCoins = usePartyStore((s) => s.spendCoins)
-  const grantCoins = usePartyStore((s) => s.grantCoins)
   const activeBets = usePartyStore((s) => s.activeBets)
   const focusPlayerId = usePartyStore((s) => s.focusPlayerId)
   const syncCloudProfile = usePartyStore((s) => s.syncCloudProfile)
@@ -31,7 +27,6 @@ export function Shop() {
   const refreshProfile = useAuthStore((s) => s.refreshProfile)
 
   const [buyerId, setBuyerId] = useState(players[0]?.id ?? '')
-  const [giftTo, setGiftTo] = useState(players[1]?.id ?? '')
   const [busy, setBusy] = useState(false)
   const buyer = players.find((p) => p.id === buyerId)
 
@@ -42,7 +37,7 @@ export function Shop() {
   }, [session, profile, focusPlayerId, syncCloudProfile])
 
   async function runCloudPurchase(
-    rpc: 'buy_skin' | 'buy_sip_pack' | 'set_active_skin',
+    rpc: 'buy_skin' | 'set_active_skin',
     params: Record<string, string | number>,
   ): Promise<boolean> {
     if (!session || !supabase) return false
@@ -69,14 +64,6 @@ export function Shop() {
     await runCloudPurchase('buy_skin', { p_skin_id: skinId, p_price: price })
   }
 
-  async function onBuySipPack(sips: number, price: number) {
-    if (!session) {
-      buySipPack(buyerId, sips, price)
-      return
-    }
-    await runCloudPurchase('buy_sip_pack', { p_sips: sips, p_price: price })
-  }
-
   async function onSetActiveSkin(skinId: SkinId) {
     if (!session) {
       setActiveSkin(buyerId, skinId)
@@ -88,10 +75,18 @@ export function Shop() {
   if (!players.length) {
     return (
       <div className={styles.page}>
-        <button type="button" className={styles.back} onClick={() => setScreen('lobby')}>
-          ← Lobby
+        <button type="button" className={styles.back} onClick={() => setScreen('online')}>
+          ← Salon
         </button>
-        <p>Ajoute des joueurs au lobby avant d’ouvrir la boutique.</p>
+        <p>
+          Connecte-toi ou rejoins un salon en ligne pour accéder à la boutique et dépenser tes{' '}
+          {CURRENCY}.
+        </p>
+        {!session && (
+          <button type="button" className={styles.back} onClick={() => setScreen('auth')}>
+            Aller à Compte
+          </button>
+        )}
       </div>
     )
   }
@@ -103,9 +98,7 @@ export function Shop() {
       </button>
       <header className={styles.head}>
         <h1>Boutique GAG</h1>
-        <p>
-          Monnaie virtuelle {CURRENCY} uniquement. Skins, gorgées à offrir, paris de soirée.
-        </p>
+        <p>Tout se paie en {CURRENCY} — skins, boosts et paris de soirée. Aucun jeton séparé.</p>
       </header>
 
       <label className={styles.label}>
@@ -162,52 +155,8 @@ export function Shop() {
       </section>
 
       <section className={styles.section}>
-        <h2>Gorgées à redistribuer</h2>
-        <div className={styles.grid}>
-          {SIP_PACKS.map((pack) => (
-            <article key={pack.id} className={styles.card}>
-              <h3>{pack.name}</h3>
-              <p>{pack.blurb}</p>
-              <p className={styles.price}>
-                {pack.price} {CURRENCY} → {pack.sips} gorgées
-              </p>
-              <button
-                type="button"
-                className={styles.btn}
-                disabled={busy || !buyer || buyer.coins < pack.price}
-                onClick={() => void onBuySipPack(pack.sips, pack.price)}
-              >
-                Acheter
-              </button>
-            </article>
-          ))}
-        </div>
-        {buyer && buyer.sipBank > 0 && (
-          <div className={styles.gift}>
-            <p>
-              Stock de {buyer.name} : <strong>{buyer.sipBank}</strong> gorgée(s)
-            </p>
-            <label>
-              Offrir à
-              <select value={giftTo} onChange={(e) => setGiftTo(e.target.value)}>
-                {players
-                  .filter((p) => p.id !== buyerId)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <button type="button" className={styles.btn} onClick={() => giftSip(buyerId, giftTo, 1)}>
-              Offrir 1 gorgée
-            </button>
-          </div>
-        )}
-      </section>
-
-      <section className={styles.section}>
         <h2>Boosts de soirée</h2>
+        <p className={styles.hint}>Effets de table payés en {CURRENCY} (session locale).</p>
         <div className={styles.grid}>
           {BET_BOOSTS.map((boost) => (
             <article key={boost.id} className={styles.card}>
@@ -222,19 +171,10 @@ export function Shop() {
                 disabled={!buyer || buyer.coins < boost.price}
                 onClick={() => {
                   if (!spendCoins(buyerId, boost.price)) return
-                  if (boost.effect.type === 'sipShield' && boost.effect.sipsAbsorbed > 0) {
-                    // Bouclier v1 : crédite des gorgées en stock (à ne pas boire — tu les « absorbes »)
-                    usePartyStore
-                      .getState()
-                      .buySipPack(buyerId, boost.effect.sipsAbsorbed, 0)
-                  }
-                  if (boost.effect.type === 'winMultiplier') {
-                    grantCoins(buyerId, Math.floor(boost.price * 0.2))
-                  }
-                  window.alert(`${boost.name} activé pour ${buyer?.name}.`)
+                  window.alert(`${boost.name} activé pour ${buyer?.name ?? 'toi'} (effet de soirée).`)
                 }}
               >
-                Activer
+                Acheter
               </button>
             </article>
           ))}

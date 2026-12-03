@@ -6,20 +6,20 @@ const TABLES = [
   {
     id: 'blackjack' as const,
     name: 'Blackjack',
-    tag: '21 ou gorgée',
-    blurb: 'Tire, reste, double. Bust = tu bois.',
+    tag: 'Objectif 21',
+    blurb: 'Tire, reste ou double ta mise en GAG$.',
   },
   {
     id: 'roulette' as const,
     name: 'Roulette',
     tag: 'La bille décide',
-    blurb: 'Mise sur rouge, noir, numéros. Perdu = shot virtuel.',
+    blurb: 'Mise tes GAG$ sur rouge, noir ou un numéro.',
   },
   {
     id: 'poker' as const,
     name: 'Poker',
     tag: 'Hold\'em maison',
-    blurb: 'Bluff, relance, showdown. Le tapis devient gorgées.',
+    blurb: 'Bluff, relance et remporte le pot en GAG$.',
   },
 ]
 
@@ -49,14 +49,11 @@ export function Home() {
         <p className={styles.expanded}>Gambling · Alcool · Games</p>
         <h1 className={styles.headline}>La table tourne. Le verre aussi.</h1>
         <p className={styles.sub}>
-          Casino de soirée · jetons virtuels · gorgées réelles · 18+
+          Casino de soirée en ligne · GAG$ virtuels · 18+
         </p>
         <div className={styles.ctaRow}>
-          <button type="button" className={styles.primary} onClick={() => setScreen('lobby')}>
-            {players.length ? `Lobby (${players.length})` : 'Préparer la soirée'}
-          </button>
-          <button type="button" className={styles.secondary} onClick={() => setScreen('online')}>
-            Salon en ligne
+          <button type="button" className={styles.primary} onClick={() => setScreen('online')}>
+            Créer ou rejoindre un salon
           </button>
           <button type="button" className={styles.secondary} onClick={() => setActiveGame('shop')}>
             Boutique GAG$
@@ -76,7 +73,7 @@ export function Home() {
             transition={{ delay: 0.12 + i * 0.08, duration: 0.45 }}
             onClick={() => {
               if (players.length < 1) {
-                setScreen('lobby')
+                setScreen('online')
                 return
               }
               setActiveGame(table.id)
@@ -92,8 +89,8 @@ export function Home() {
       <section className={styles.how} aria-labelledby="how-title">
         <h2 id="how-title">Comment ça marche</h2>
         <p>
-          Tu confirmes avoir 18 ans, tu ajoutes la table, tu mises des jetons virtuels. Quand tu
-          perds, GAG convertit la perte en gorgées. Un seul téléphone suffit : chacun joue son tour.
+          Tu confirmes avoir 18 ans, tu te connectes, puis tu crées un salon en ligne ou tu le
+          rejoins avec un code. Chacun joue depuis son appareil avec ses GAG$ virtuels.
         </p>
       </section>
     </div>

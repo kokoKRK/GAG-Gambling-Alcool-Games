@@ -213,7 +213,7 @@ useMatchStore.subscribe((s, prev) => {
   })
 })
 
-// Fin de table (ou salon quitté) → on restaure le lobby local et on sort de la table
+// Fin de table (ou salon quitté) → on restaure les joueurs locaux et on sort de la table
 useMatchStore.subscribe((state, prev) => {
   if (!prev.match || state.match) return
   const party = usePartyStore.getState()

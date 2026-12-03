@@ -37,13 +37,15 @@ export function roomMembersToPlayers(
 ): RoomPlayerInput[] {
   return members.slice(0, PLAYER_COLORS.length).map((m, i) => {
     const isMe = m.user_id === opts.myId
-    const coins = isMe && opts.myCoins !== null ? opts.myCoins : m.coins
+    const coins =
+      (isMe && opts.myCoins !== null ? opts.myCoins : m.coins) ?? opts.fallbackChips
     const owned = m.owned_skins && m.owned_skins.length ? m.owned_skins : ['felt-classic']
     return {
       id: m.user_id,
       name: m.display_name || 'Joueur',
-      chips: m.chips > 0 ? m.chips : opts.fallbackChips,
-      ...(coins !== null ? { coins } : {}),
+      // `chips` reste l'alias attendu par les moteurs, toujours calé sur les GAG$.
+      chips: coins,
+      coins,
       color: PLAYER_COLORS[i % PLAYER_COLORS.length],
       sipBank: m.sip_bank ?? 0,
       ownedSkins: owned,

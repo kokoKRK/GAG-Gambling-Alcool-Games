@@ -26,11 +26,11 @@ export function RulesDrawer() {
             </header>
             <div className={styles.body}>
               <p>
-                <strong>18+ uniquement.</strong> Aucun argent réel. Les jetons sont virtuels. Les
-                gorgées sont une mécanique de soirée — buvez responsablement.
+                <strong>18+ uniquement.</strong> Aucun argent réel. Les GAG$ sont une monnaie
+                strictement virtuelle, sans valeur réelle.
               </p>
-              <h3>Conversion</h3>
-              <p>Par défaut, 25 jetons perdus ≈ 1 gorgée (arrondi au supérieur, minimum 1).</p>
+              <h3>Mises et gains</h3>
+              <p>Toutes les mises, pertes et récompenses sont réglées directement en GAG$.</p>
               <h3>Blackjack</h3>
               <p>Battre le croupier sans dépasser 21. Doubler autorisé sur 2 cartes. BJ naturel 3:2.</p>
               <h3>Roulette</h3>

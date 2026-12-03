@@ -29,6 +29,8 @@ export type SkinId =
   | 'smoke-teal'
   | 'ivory-vintage'
   | 'croupier-ink'
+  | 'emerald-velvet'
+  | 'midnight-gold'
 
 /** Rareté purement cosmétique. */
 export type Rarity = 'commun' | 'rare' | 'epique' | 'legendaire'

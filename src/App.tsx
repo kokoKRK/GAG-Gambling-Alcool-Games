@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { AgeGate } from './components/AgeGate'
 import { AuthPanel } from './components/AuthPanel'
 import { Home } from './components/Home'
-import { Lobby } from './components/Lobby'
 import { MuteToggle } from './components/MuteToggle'
 import { OnlineLobby } from './components/OnlineLobby'
 import { RulesDrawer } from './components/RulesDrawer'
@@ -56,11 +55,11 @@ export default function App() {
           {
             id: profile.id,
             name: profile.display_name.slice(0, 16),
-            chips: party.startingChips,
+            chips: profile.coins,
             totalSips: 0,
             color: '#c9a227',
             coins: profile.coins,
-            sipBank: profile.sip_bank,
+            sipBank: 0,
             ownedSkins: (profile.owned_skins.length
               ? profile.owned_skins
               : ['felt-classic']) as import('./shop/types').SkinId[],
@@ -79,7 +78,7 @@ export default function App() {
               ...p,
               name: profile.display_name.slice(0, 16),
               coins: profile.coins,
-              sipBank: profile.sip_bank,
+              chips: profile.coins,
               ownedSkins: (profile.owned_skins.length
                 ? profile.owned_skins
                 : p.ownedSkins) as import('./shop/types').SkinId[],
@@ -140,11 +139,8 @@ export default function App() {
             <button type="button" onClick={() => usePartyStore.getState().setScreen('home')}>
               Accueil
             </button>
-            <button type="button" onClick={() => usePartyStore.getState().setScreen('lobby')}>
-              Lobby
-            </button>
             <button type="button" onClick={() => usePartyStore.getState().setScreen('online')}>
-              Salon en ligne
+              Salon
             </button>
             <button type="button" onClick={() => usePartyStore.getState().setActiveGame('shop')}>
               Boutique
@@ -156,7 +152,6 @@ export default function App() {
         </header>
         <main id="main" className={styles.main}>
           {screen === 'home' && <Home />}
-          {screen === 'lobby' && <Lobby />}
           {screen === 'online' && <OnlineLobby />}
           {screen === 'shop' && <Shop />}
           {screen === 'auth' && <AuthPanel />}

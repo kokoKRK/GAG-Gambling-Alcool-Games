@@ -134,11 +134,8 @@ export function OnlineLobby() {
           <button type="button" className={styles.link} onClick={() => setScreen('auth')}>
             Compte
           </button>{' '}
-          et consulte <code>docs/BACKEND.md</code>. Le lobby local reste jouable hors-ligne.
+          et consulte <code>docs/BACKEND.md</code> pour activer les salons.
         </p>
-        <button type="button" className={styles.btnGhost} onClick={() => setScreen('lobby')}>
-          Ouvrir le lobby local
-        </button>
       </div>
     )
   }
@@ -232,9 +229,6 @@ export function OnlineLobby() {
                     </span>
                     <span className={styles.wallet} title="GAG$ personnels du joueur">
                       {coins === null ? '—' : coins} {CURRENCY}
-                    </span>
-                    <span className={styles.chips} title="Jetons de table dans ce salon">
-                      {m.chips} jetons
                     </span>
                   </li>
                 )

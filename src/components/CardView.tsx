@@ -20,6 +20,8 @@ const THEME: Record<SkinId, string> = {
   'smoke-teal': styles.teal,
   'ivory-vintage': styles.ivory,
   'croupier-ink': styles.ink,
+  'emerald-velvet': styles.emerald,
+  'midnight-gold': styles.midnight,
 }
 
 export function CardView({
