@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Session, User } from '@supabase/supabase-js'
-import { DAILY_COINS, ensureDailyReset, todayLocalISO } from '../lib/economy'
+import { ensureDailyReset } from '../lib/economy'
 import { supabase, supabaseConfigured } from '../lib/supabase'
 
 export interface Profile {
@@ -19,6 +19,8 @@ interface AuthState {
   user: User | null
   profile: Profile | null
   error: string | null
+  /** Inscription OK mais confirmation e-mail requise (pas de session). */
+  pendingEmailConfirm: boolean
   hydrate: () => Promise<void>
   signUp: (email: string, password: string, displayName: string) => Promise<boolean>
   signIn: (email: string, password: string) => Promise<boolean>
@@ -26,12 +28,15 @@ interface AuthState {
   refreshProfile: () => Promise<void>
 }
 
+const AUTH_FAIL = 'Identifiants invalides ou compte inaccessible.'
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   ready: false,
   session: null,
   user: null,
   profile: null,
   error: null,
+  pendingEmailConfirm: false,
 
   hydrate: async () => {
     if (!supabase) {
@@ -42,34 +47,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ session: data.session, user: data.session?.user ?? null, ready: true })
     if (data.session?.user) await get().refreshProfile()
     supabase.auth.onAuthStateChange((_event, session) => {
-      set({ session, user: session?.user ?? null })
-      if (session?.user) void get().refreshProfile()
-      else set({ profile: null })
+      // Évite les appels sync dans le callback Auth (recommandation Supabase)
+      window.setTimeout(() => {
+        set({ session, user: session?.user ?? null })
+        if (session?.user) void get().refreshProfile()
+        else set({ profile: null })
+      }, 0)
     })
   },
 
   signUp: async (email, password, displayName) => {
     if (!supabase) {
-      set({ error: 'Supabase non configuré (vars VITE_SUPABASE_*).' })
+      set({ error: 'Supabase non configuré (vars VITE_SUPABASE_*).', pendingEmailConfirm: false })
       return false
     }
-    set({ error: null })
-    const { data, error } = await supabase.auth.signUp({ email, password })
-    if (error || !data.user) {
-      set({ error: error?.message ?? 'Inscription impossible' })
-      return false
-    }
-    const today = todayLocalISO()
-    await supabase.from('profiles').upsert({
-      id: data.user.id,
-      display_name: displayName.slice(0, 24) || email.split('@')[0],
-      coins: DAILY_COINS,
-      last_daily_reset: today,
-      active_skin: 'felt-classic',
-      owned_skins: ['felt-classic'],
-      sip_bank: 0,
+    set({ error: null, pendingEmailConfirm: false })
+    const pseudo = displayName.trim().slice(0, 24) || 'joueur'
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { display_name: pseudo } },
     })
-    set({ session: data.session, user: data.user })
+    if (error) {
+      set({ error: AUTH_FAIL })
+      return false
+    }
+    // Confirmation e-mail : pas de session → le trigger crée le profil ; pas d'upsert client
+    if (!data.session) {
+      set({ session: null, user: null, profile: null, pendingEmailConfirm: true, error: null })
+      return true
+    }
+    set({ session: data.session, user: data.user, pendingEmailConfirm: false })
     await get().refreshProfile()
     return true
   },
@@ -79,10 +87,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ error: 'Supabase non configuré (vars VITE_SUPABASE_*).' })
       return false
     }
-    set({ error: null })
+    set({ error: null, pendingEmailConfirm: false })
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
-      set({ error: error.message })
+      set({ error: AUTH_FAIL })
       return false
     }
     set({ session: data.session, user: data.user })
@@ -92,7 +100,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signOut: async () => {
     if (supabase) await supabase.auth.signOut()
-    set({ session: null, user: null, profile: null })
+    set({ session: null, user: null, profile: null, pendingEmailConfirm: false })
   },
 
   refreshProfile: async () => {
@@ -100,7 +108,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const uid = get().user!.id
     const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     if (error) {
-      set({ error: error.message })
+      set({ error: AUTH_FAIL })
       return
     }
     if (!data) return

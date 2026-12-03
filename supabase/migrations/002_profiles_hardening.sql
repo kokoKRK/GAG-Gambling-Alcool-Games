@@ -30,3 +30,26 @@ grant execute on function public.claim_daily_reset() to authenticated;
 
 -- Cosmétiques seulement pour l'UPDATE direct (si le rôle a déjà UPDATE global, restreindre via policy + colonnes)
 -- Note: selon le plan Supabase, préférer RPC pour coins. On documente ici le reset serveur.
+
+-- Trigger inscription : pseudo borné, search_path vide
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  raw_name text := nullif(trim(coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))), '');
+  safe_name text := left(coalesce(raw_name, 'joueur'), 32);
+begin
+  insert into public.profiles (id, display_name, coins, last_daily_reset)
+  values (
+    new.id,
+    safe_name,
+    2026,
+    (timezone('utc', now()))::date
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;

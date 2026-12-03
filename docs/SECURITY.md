@@ -27,6 +27,7 @@ Détail de revue : `docs/SECURITY_REVIEW_NOTES.md`.
 - [ ] Appliquer `001` + `002` sur le projet Supabase
 - [ ] RLS testée (utilisateur A ne voit pas le solde de B en update)
 - [ ] Confirm email selon politique
-- [ ] Headers CSP sur Vercel (`vercel.json`)
+- [ ] CSP : meta dans `index.html` (GitHub Pages) + headers `vercel.json` si Vercel
 - [ ] Revue deps (`npm audit`)
 - [ ] Edge Functions / RPC pour dépenses GAG$ (ne plus laisser `update` libre sur `coins`)
+- [ ] Dashboard Auth : rate-limit + CAPTCHA inscription

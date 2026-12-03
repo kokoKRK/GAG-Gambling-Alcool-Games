@@ -10,6 +10,7 @@ export function AuthPanel() {
   const session = useAuthStore((s) => s.session)
   const profile = useAuthStore((s) => s.profile)
   const error = useAuthStore((s) => s.error)
+  const pendingEmailConfirm = useAuthStore((s) => s.pendingEmailConfirm)
   const signIn = useAuthStore((s) => s.signIn)
   const signUp = useAuthStore((s) => s.signUp)
   const signOut = useAuthStore((s) => s.signOut)
@@ -23,8 +24,8 @@ export function AuthPanel() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    if (mode === 'in') await signIn(email, password)
-    else await signUp(email, password, name)
+    const ok = mode === 'in' ? await signIn(email, password) : await signUp(email, password, name)
+    if (ok) setPassword('')
     setBusy(false)
   }
 
@@ -98,6 +99,11 @@ export function AuthPanel() {
               autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
             />
           </label>
+          {pendingEmailConfirm && (
+            <p className={styles.muted} role="status">
+              Compte créé : vérifie ton e-mail pour confirmer, puis reconnecte-toi.
+            </p>
+          )}
           {error && <p className={styles.err}>{error}</p>}
           <button type="submit" className={styles.btn} disabled={busy || !supabaseConfigured}>
             {busy ? '…' : mode === 'in' ? 'Entrer au salon' : 'Créer le compte'}

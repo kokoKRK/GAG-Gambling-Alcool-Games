@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { applyDailyReset, DAILY_COINS, todayLocalISO } from '../lib/economy'
-import { STARTING_COINS } from '../shop/catalog'
+import { CARD_SKINS, STARTING_COINS } from '../shop/catalog'
 import type { SkinId } from '../shop/types'
 
 export type GameId = 'lobby' | 'blackjack' | 'roulette' | 'poker' | 'shop'
@@ -78,24 +78,45 @@ interface PartyState {
   clearSideBets: (offerId?: string) => void
 }
 
+/** État local non fiable — ne jamais l'envoyer comme vérité au backend. */
 const PLAYER_COLORS = ['#c9a227', '#c45c4a', '#3d9b6a', '#6ea8d9', '#d4a574', '#b07cc6', '#e8e0c8', '#7ec8a3']
+const HEX = /^#[0-9a-fA-F]{6}$/
+const MAX_COINS = 1_000_000
+const MAX_CHIPS = 50_000
 
 function uid() {
-  return Math.random().toString(36).slice(2, 10)
+  return crypto.randomUUID().slice(0, 8)
+}
+
+function clampInt(n: unknown, min: number, max: number, fallback: number): number {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return fallback
+  return Math.max(min, Math.min(max, Math.floor(n)))
 }
 
 function migratePlayer(p: Partial<Player> & { id: string; name: string }): Player {
+  const knownSkins = new Set(CARD_SKINS.map((s) => s.id))
+  const owned = (p.ownedSkins ?? []).filter((id) => knownSkins.has(id))
+  const ownedSkins = owned.length ? owned : ['felt-classic']
+  const active =
+    typeof p.activeSkin === 'string' && ownedSkins.includes(p.activeSkin)
+      ? p.activeSkin
+      : ownedSkins[0]
+  const color =
+    typeof p.color === 'string' && HEX.test(p.color) ? p.color : PLAYER_COLORS[0]
   const base: Player = {
-    id: p.id,
-    name: p.name,
-    chips: p.chips ?? 500,
-    totalSips: p.totalSips ?? 0,
-    color: p.color ?? PLAYER_COLORS[0],
-    coins: p.coins ?? STARTING_COINS,
-    sipBank: p.sipBank ?? 0,
-    ownedSkins: p.ownedSkins?.length ? p.ownedSkins : ['felt-classic'],
-    activeSkin: p.activeSkin ?? 'felt-classic',
-    lastDailyReset: p.lastDailyReset ?? todayLocalISO(),
+    id: typeof p.id === 'string' && p.id ? p.id.slice(0, 36) : uid(),
+    name: String(p.name ?? 'Joueur').trim().slice(0, 16) || 'Joueur',
+    chips: clampInt(p.chips, 0, MAX_CHIPS, 500),
+    totalSips: clampInt(p.totalSips, 0, 10_000, 0),
+    color,
+    coins: clampInt(p.coins, 0, MAX_COINS, STARTING_COINS),
+    sipBank: clampInt(p.sipBank, 0, 10_000, 0),
+    ownedSkins: ownedSkins as Player['ownedSkins'],
+    activeSkin: active as Player['activeSkin'],
+    lastDailyReset:
+      typeof p.lastDailyReset === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.lastDailyReset)
+        ? p.lastDailyReset
+        : todayLocalISO(),
   }
   return applyDailyReset(base)
 }
