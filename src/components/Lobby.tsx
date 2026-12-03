@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { usePartyStore } from '../store/partyStore'
+import { buildPartyReport } from '../lib/partyReport'
 import { ChallengeDeck } from './ChallengeDeck'
 import { Scoreboard } from './Scoreboard'
 import { SipHistory } from './SipHistory'
@@ -17,6 +18,7 @@ export function Lobby() {
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
   const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
   const setChipsPerSip = usePartyStore((s) => s.setChipsPerSip)
+  const sipHistory = usePartyStore((s) => s.sipHistory)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -111,6 +113,21 @@ export function Lobby() {
       <div className={styles.actions}>
         <button type="button" className={styles.ghost} onClick={resetBankrolls} disabled={!players.length}>
           Reset jetons
+        </button>
+        <button
+          type="button"
+          className={styles.ghost}
+          disabled={!players.length}
+          onClick={async () => {
+            const text = buildPartyReport(players, sipHistory)
+            try {
+              await navigator.clipboard.writeText(text)
+            } catch {
+              window.prompt('Copie le rapport :', text)
+            }
+          }}
+        >
+          Copier le rapport
         </button>
         <button
           type="button"
