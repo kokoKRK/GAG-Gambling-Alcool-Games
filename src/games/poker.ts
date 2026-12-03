@@ -17,51 +17,19 @@
  */
 
 // ---------------------------------------------------------------------------
-// Cartes (inline — compatibles avec un futur cards.ts : mêmes noms Suit/Rank/Card)
+// Cartes : on réutilise les types/utilitaires partagés de ./cards
 // ---------------------------------------------------------------------------
 
-export type Suit = 'spades' | 'hearts' | 'diamonds' | 'clubs';
-export type Rank = '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K' | 'A';
+import { RANK_ORDER, createDeck, shuffle } from './cards';
+import type { Card, RandomFn, Rank, Suit } from './cards';
 
-export interface Card {
-  readonly suit: Suit;
-  readonly rank: Rank;
-}
-
-export const SUITS: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
-export const RANKS: readonly Rank[] = [
-  '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A',
-];
+export type { Card, Rank, Suit };
 
 /** Générateur aléatoire injectable : doit retourner un nombre dans [0, 1[ (comme Math.random). */
-export type Rng = () => number;
+export type Rng = RandomFn;
 
 /** Valeur numérique d'un rang (As = 14, mais peut valoir 1 dans la quinte A-2-3-4-5). */
-const RANK_VALUE: Readonly<Record<Rank, number>> = {
-  '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9,
-  '10': 10, J: 11, Q: 12, K: 13, A: 14,
-};
-
-export function createDeck(): Card[] {
-  const deck: Card[] = [];
-  for (const suit of SUITS) {
-    for (const rank of RANKS) deck.push({ suit, rank });
-  }
-  return deck;
-}
-
-/** Mélange de Fisher-Yates (retourne une copie, n'altère pas l'entrée). */
-export function shuffleDeck(deck: readonly Card[], rng: Rng = Math.random): Card[] {
-  const copy = [...deck];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.min(i, Math.floor(rng() * (i + 1)));
-    const a = copy[i] as Card;
-    const b = copy[j] as Card;
-    copy[i] = b;
-    copy[j] = a;
-  }
-  return copy;
-}
+const RANK_VALUE: Readonly<Record<Rank, number>> = RANK_ORDER;
 
 // ---------------------------------------------------------------------------
 // Évaluation des mains
@@ -274,7 +242,7 @@ export interface PlayerHandResult {
   readonly payout: number;
   /** payout - totalBet. */
   readonly net: number;
-  /** Gorgées à boire (si net < 0 : floor(perte / chipsPerSip)). */
+  /** Gorgées à boire (si net < 0 : max(1, ceil(perte / chipsPerSip))). */
   readonly sips: number;
   readonly folded: boolean;
   /** Main évaluée (null si couché ou si tout le monde s'est couché). */
@@ -502,7 +470,7 @@ export function startHand(table: PokerTable, rng: Rng = Math.random): PokerTable
   }
   t.bigBlindIndex = nextIndex(t.players, t.smallBlindIndex, (p) => p.inHand);
 
-  t.deck = shuffleDeck(createDeck(), rng);
+  t.deck = shuffle(createDeck(), rng);
   t.community = [];
 
   // Distribution : 2 cartes chacun, en partant de la petite blinde.
@@ -719,7 +687,8 @@ function applyRaise(t: PokerTable, p: PokerPlayer, to: number): void {
  *  - construit le pot principal et les pots annexes selon les mises totales (tapis),
  *  - attribue chaque pot au(x) meilleur(s) joueur(s) éligible(s) (partage en cas d'égalité,
  *    jeton impair au premier gagnant à gauche du bouton),
- *  - les perdants ayant perdu des jetons boivent 1 gorgée par `chipsPerSip` jetons perdus (arrondi inférieur).
+ *  - les perdants ayant perdu des jetons boivent 1 gorgée par `chipsPerSip` jetons perdus
+ *    (arrondi supérieur, minimum 1 gorgée dès qu'on perd des jetons).
  */
 export function settleHand(table: PokerTable): { readonly table: PokerTable; readonly result: HandResult } {
   if (table.phase !== 'showdown') {
@@ -789,7 +758,8 @@ export function settleHand(table: PokerTable): { readonly table: PokerTable; rea
     .map((p) => {
       const payout = payouts.get(p.id) ?? 0;
       const net = payout - p.totalBet;
-      const sips = net < 0 ? Math.floor(-net / t.config.chipsPerSip) : 0;
+      // Règle maison GAG (cf. lib/sip) : toute perte coûte au moins 1 gorgée, puis 1 par tranche entamée.
+      const sips = net < 0 ? Math.max(1, Math.ceil(-net / t.config.chipsPerSip)) : 0;
       return {
         playerId: p.id,
         totalBet: p.totalBet,

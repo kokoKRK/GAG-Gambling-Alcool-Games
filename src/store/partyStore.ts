@@ -21,6 +21,7 @@ interface PartyState {
   startingChips: number
   chipsPerSip: number
   lastPenalty: { playerId: string; sips: number; reason: string } | null
+  penaltyQueue: { playerId: string; sips: number; reason: string }[]
   verifyAge: () => void
   setScreen: (screen: Screen) => void
   setActiveGame: (game: GameId) => void
@@ -48,6 +49,7 @@ export const usePartyStore = create<PartyState>()(
       startingChips: 500,
       chipsPerSip: 25,
       lastPenalty: null,
+      penaltyQueue: [],
 
       verifyAge: () => set({ ageVerified: true, screen: 'home' }),
 
@@ -87,12 +89,13 @@ export const usePartyStore = create<PartyState>()(
         set({
           players: get().players.map((p) => ({ ...p, chips: startingChips, totalSips: 0 })),
           lastPenalty: null,
+          penaltyQueue: [],
         })
       },
 
       applyChipDelta: (playerId, delta, reason = 'Résultat de manche') => {
         const state = get()
-        let penalty = state.lastPenalty
+        let newPenalty: PartyState['lastPenalty'] = null
         const players = state.players.map((p) => {
           if (p.id !== playerId) return p
           const lost = delta < 0 ? Math.min(p.chips, -delta) : 0
@@ -101,14 +104,28 @@ export const usePartyStore = create<PartyState>()(
           if (lost > 0) {
             const sips = Math.max(1, Math.ceil(lost / state.chipsPerSip))
             totalSips += sips
-            penalty = { playerId, sips, reason }
+            newPenalty = { playerId, sips, reason }
           }
           return { ...p, chips: nextChips, totalSips }
         })
-        set({ players, lastPenalty: penalty })
+
+        if (!newPenalty) {
+          set({ players })
+          return
+        }
+
+        if (!state.lastPenalty) {
+          set({ players, lastPenalty: newPenalty, penaltyQueue: state.penaltyQueue })
+        } else {
+          set({ players, penaltyQueue: [...state.penaltyQueue, newPenalty] })
+        }
       },
 
-      clearPenalty: () => set({ lastPenalty: null }),
+      clearPenalty: () => {
+        const queue = [...get().penaltyQueue]
+        const next = queue.shift() ?? null
+        set({ lastPenalty: next, penaltyQueue: queue })
+      },
 
       setStartingChips: (n) => set({ startingChips: Math.max(50, Math.min(5000, n)) }),
     }),

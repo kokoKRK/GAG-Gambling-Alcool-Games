@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { useEffect } from 'react'
 import { usePartyStore } from '../store/partyStore'
 import styles from './SipToast.module.css'
 
@@ -7,6 +8,12 @@ export function SipToast() {
   const players = usePartyStore((s) => s.players)
   const clearPenalty = usePartyStore((s) => s.clearPenalty)
   const player = players.find((p) => p.id === lastPenalty?.playerId)
+
+  useEffect(() => {
+    if (!lastPenalty) return
+    const t = window.setTimeout(() => clearPenalty(), 6000)
+    return () => window.clearTimeout(t)
+  }, [lastPenalty, clearPenalty])
 
   return (
     <AnimatePresence>

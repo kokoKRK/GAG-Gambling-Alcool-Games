@@ -51,7 +51,17 @@
 - [x] Poker Hold’em simplifié jouable
 - [x] Toast gorgées
 - [x] Doc README / REGLES / JOURNAL
-- [ ] Repo GitHub + commits
-- [ ] Polish UX (mobile, feedback, règles in-app)
-- [ ] Tests moteurs / seed RNG
+- [x] Repo GitHub + commits (`kokoKRK/GAG-Gambling-Alcool-Games`)
+- [x] Règles in-app (tiroir)
+- [x] Toast gorgées en file d’attente
+- [x] Tests moteurs Vitest (blackjack / roulette / sips)
+- [x] Poker branché sur moteur avancé (pots / actions légales)
+- [ ] Deploy GitHub Pages / Vercel
 - [ ] Mode “passe-téléphone” plus explicite
+- [ ] Sons optionnels / animations cartes
+
+### 2026-12-03 — Polish #2
+
+- File de pénalités (plus de toast écrasé)
+- Drawer règles + auto-dismiss toast 6s
+- Smoke browser : age gate → lobby → blackjack → gorgées OK

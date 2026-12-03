@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react'
 import {
   createPokerTable,
   evaluateHand,
+  getAvailableActions,
+  getPot,
   playerAction,
+  settleHand,
   startHand,
   type PokerTable as PT,
 } from '../../games/poker'
@@ -15,59 +18,88 @@ export function PokerTable() {
   const players = usePartyStore((s) => s.players)
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
+  const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
 
-  const [dealerIndex, setDealerIndex] = useState(0)
   const [table, setTable] = useState<PT | null>(null)
-  const [raiseAmount, setRaiseAmount] = useState(40)
-  const [snapshotChips, setSnapshotChips] = useState<Record<string, number>>({})
+  const [raiseTo, setRaiseTo] = useState(40)
+  const [startChips, setStartChips] = useState<Record<string, number>>({})
 
-  const acting = table ? players.find((p) => p.id === table.seats[table.actingIndex]?.playerId) : null
+  const actingId =
+    table && table.currentPlayerIndex >= 0
+      ? table.players[table.currentPlayerIndex]?.id
+      : undefined
+  const acting = players.find((p) => p.id === actingId)
+  const actions = table && actingId ? getAvailableActions(table, actingId) : null
 
   const heroEval = useMemo(() => {
-    if (!table || !acting) return null
-    const seat = table.seats[table.actingIndex]
-    if (!seat || seat.folded) return null
-    return evaluateHand(seat.hole, table.community)
-  }, [table, acting])
+    if (!table || !actingId) return null
+    const seat = table.players.find((p) => p.id === actingId)
+    if (!seat || seat.folded || seat.hand.length + table.community.length < 5) return null
+    try {
+      return evaluateHand([...seat.hand, ...table.community])
+    } catch {
+      return null
+    }
+  }, [table, actingId])
 
   function newHand() {
     if (players.length < 2) return
-    const base = createPokerTable(
-      players.map((p) => ({ id: p.id, chips: p.chips })),
-      dealerIndex,
-    )
-    const started = startHand(base)
-    setSnapshotChips(Object.fromEntries(players.map((p) => [p.id, p.chips])))
+    const base =
+      table ??
+      createPokerTable({
+        players: players.map((p) => ({ id: p.id, name: p.name, chips: p.chips })),
+        chipsPerSip,
+      })
+    // Resync stacks depuis le lobby avant la main
+    const synced: PT = {
+      ...base,
+      players: base.players.map((seat) => {
+        const lobby = players.find((p) => p.id === seat.id)
+        return lobby ? { ...seat, chips: lobby.chips } : seat
+      }),
+      phase: base.phase === 'waiting' || base.phase === 'settled' ? base.phase : 'settled',
+    }
+    const started = startHand({ ...synced, phase: synced.phase === 'waiting' ? 'waiting' : 'settled' })
+    setStartChips(Object.fromEntries(started.players.map((p) => [p.id, players.find((x) => x.id === p.id)?.chips ?? p.chips])))
+    setRaiseTo(started.currentBet + started.minRaise)
     setTable(started)
   }
 
-  function syncBankrolls(next: PT) {
-    if (!next.handOver) {
+  function applySettlement(next: PT) {
+    if (next.phase !== 'showdown') {
       setTable(next)
+      setRaiseTo(next.currentBet + next.minRaise)
       return
     }
-    // Reconstituer bankroll = chipsInHand + gains pot
-    const gains = new Map(next.winners.map((w) => [w.playerId, w.amount]))
-    for (const seat of next.seats) {
-      const before = snapshotChips[seat.playerId] ?? 0
-      const after = seat.chipsInHand + (gains.get(seat.playerId) ?? 0)
+    const { table: settled, result } = settleHand(next)
+    for (const pr of result.players) {
+      const before = startChips[pr.playerId] ?? 0
+      const after = settled.players.find((p) => p.id === pr.playerId)?.chips ?? before
       const delta = after - before
       if (delta !== 0) {
         applyChipDelta(
-          seat.playerId,
+          pr.playerId,
           delta,
-          delta < 0 ? 'Poker — les jetons deviennent gorgées' : 'Poker — pot remporté',
+          delta < 0
+            ? `Poker — ${pr.sips || Math.max(1, Math.ceil(-delta / chipsPerSip))} gorgée(s)`
+            : 'Poker — pot remporté',
         )
       }
     }
-    setDealerIndex((d) => (d + 1) % players.length)
-    setTable(next)
+    setTable(settled)
   }
 
-  function act(kind: 'fold' | 'check' | 'call' | 'raise') {
-    if (!table) return
-    const next = playerAction(table, kind, kind === 'raise' ? raiseAmount : undefined)
-    syncBankrolls(next)
+  function act(type: 'fold' | 'check' | 'call' | 'raise' | 'allin') {
+    if (!table || !actingId) return
+    try {
+      const next =
+        type === 'raise'
+          ? playerAction(table, actingId, { type: 'raise', to: raiseTo })
+          : playerAction(table, actingId, { type })
+      applySettlement(next)
+    } catch (err) {
+      console.warn(err)
+    }
   }
 
   return (
@@ -77,7 +109,7 @@ export function PokerTable() {
           ← Lobby
         </button>
         <h1>Poker Hold&apos;em</h1>
-        <p className={styles.hint}>Blinds 10/20 · version soirée simplifiée · 18+</p>
+        <p className={styles.hint}>Blinds 10/20 · pots annexes · 18+</p>
       </div>
       <PlayerRail />
 
@@ -90,29 +122,32 @@ export function PokerTable() {
           {!table?.community.length && <p className={styles.hint}>En attente du flop…</p>}
         </div>
         <p className={styles.message}>
-          {table ? `${table.message} · Pot ${table.pot}` : 'Lance une main'}
+          {table
+            ? `${table.phase} · Pot ${getPot(table)} · Main #${table.handNumber}`
+            : 'Lance une main (2 joueurs min.)'}
         </p>
 
         <div className={styles.seats}>
-          {(table?.seats ?? []).map((seat, idx) => {
-            const p = players.find((x) => x.id === seat.playerId)
-            const show = table?.handOver || idx === table?.actingIndex
+          {(table?.players ?? []).map((seat, idx) => {
+            const p = players.find((x) => x.id === seat.id)
+            const show = table?.phase === 'showdown' || table?.phase === 'settled' || idx === table?.currentPlayerIndex
             return (
               <div
-                key={seat.playerId}
-                className={`${styles.seat} ${idx === table?.actingIndex && !table.handOver ? styles.active : ''}`}
+                key={seat.id}
+                className={`${styles.seat} ${idx === table?.currentPlayerIndex ? styles.active : ''}`}
               >
                 <strong>
-                  {p?.name}
+                  {p?.name ?? seat.name}
                   {seat.folded ? ' (fold)' : ''}
+                  {seat.allIn ? ' (tapis)' : ''}
                 </strong>
                 <div className={styles.cards}>
-                  {seat.hole.map((c, i) => (
-                    <CardView key={i} card={c} hidden={!show && !table?.handOver} small />
+                  {seat.hand.map((c, i) => (
+                    <CardView key={i} card={c} hidden={!show} small />
                   ))}
                 </div>
                 <span>
-                  Mise {seat.betStreet} · Stack main {seat.chipsInHand}
+                  Mise {seat.bet} · Stack {seat.chips}
                 </span>
               </div>
             )
@@ -121,9 +156,13 @@ export function PokerTable() {
       </div>
 
       <div className={styles.panel}>
-        {!table || table.handOver ? (
+        {!table || table.phase === 'waiting' || table.phase === 'settled' ? (
           <button type="button" className={styles.primary} onClick={newHand} disabled={players.length < 2}>
             Nouvelle main
+          </button>
+        ) : table.phase === 'showdown' ? (
+          <button type="button" className={styles.primary} onClick={() => applySettlement(table)}>
+            Régler la main
           </button>
         ) : (
           <>
@@ -132,32 +171,51 @@ export function PokerTable() {
               {heroEval ? ` · ${heroEval.label}` : ''}
             </p>
             <label className={styles.betLabel}>
-              Relance jusqu&apos;à
+              Relancer à
               <input
                 type="number"
-                min={table.currentBet + table.minRaise}
+                min={actions?.minRaiseTo ?? 0}
+                max={actions?.maxRaiseTo ?? 0}
                 step={10}
-                value={raiseAmount}
-                onChange={(e) => setRaiseAmount(Number(e.target.value))}
+                value={raiseTo}
+                onChange={(e) => setRaiseTo(Number(e.target.value))}
               />
             </label>
             <div className={styles.actions}>
-              <button type="button" onClick={() => act('fold')}>
+              <button type="button" disabled={!actions?.canFold} onClick={() => act('fold')}>
                 Fold
               </button>
-              <button type="button" onClick={() => act('check')}>
+              <button type="button" disabled={!actions?.canCheck} onClick={() => act('check')}>
                 Check
               </button>
-              <button type="button" onClick={() => act('call')}>
-                Call
+              <button type="button" disabled={!actions?.canCall} onClick={() => act('call')}>
+                Call {actions?.callAmount ? `(${actions.callAmount})` : ''}
               </button>
-              <button type="button" onClick={() => act('raise')}>
+              <button type="button" disabled={!actions?.canRaise} onClick={() => act('raise')}>
                 Raise
+              </button>
+              <button type="button" onClick={() => act('allin')}>
+                Tapis
               </button>
             </div>
           </>
         )}
       </div>
+
+      {table?.lastResult && (
+        <ul className={styles.results}>
+          {table.lastResult.players.map((pr) => {
+            const p = players.find((x) => x.id === pr.playerId)
+            return (
+              <li key={pr.playerId}>
+                {p?.name}: net {pr.net >= 0 ? '+' : ''}
+                {pr.net}
+                {pr.sips ? ` · ${pr.sips} gorgée(s)` : ''}
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }
