@@ -34,6 +34,12 @@ export function AgeGate() {
           <a className={styles.exit} href="https://www.joueurs-info-service.fr/" rel="noreferrer">
             J&apos;ai moins de 18 ans
           </a>
+          <p className={styles.help}>
+            Aide :{' '}
+            <a href="https://www.alcool-info-service.fr/" rel="noreferrer">
+              Alcool Info Service
+            </a>
+          </p>
         </div>
       </motion.div>
     </section>
