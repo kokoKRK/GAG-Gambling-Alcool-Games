@@ -1,0 +1,40 @@
+.wrap {
+  margin-top: 1.5rem;
+  padding: 1.2rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed rgba(201, 162, 39, 0.35);
+  background: rgba(11, 61, 46, 0.25);
+}
+
+.wrap h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--brass);
+}
+
+.wrap p {
+  margin: 0.35rem 0 0.9rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.draw {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 1rem;
+  background: var(--felt);
+  color: var(--ivory);
+  font-weight: 700;
+  border: 1px solid rgba(201, 162, 39, 0.4);
+}
+
+.card {
+  margin: 1rem 0 0;
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--ivory);
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.35;
+}

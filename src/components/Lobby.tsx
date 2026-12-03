@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { usePartyStore } from '../store/partyStore'
+import { ChallengeDeck } from './ChallengeDeck'
 import { Scoreboard } from './Scoreboard'
 import { SipHistory } from './SipHistory'
 import styles from './Lobby.module.css'
@@ -137,6 +138,7 @@ export function Lobby() {
         </button>
       </div>
 
+      <ChallengeDeck />
       <Scoreboard />
       <SipHistory />
     </div>
