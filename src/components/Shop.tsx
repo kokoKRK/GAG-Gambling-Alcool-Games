@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BET_BOOSTS,
   CARD_SKINS,
@@ -8,6 +8,8 @@ import {
 } from '../shop/catalog'
 import type { SkinId } from '../shop/types'
 import { usePartyStore } from '../store/partyStore'
+import { useAuthStore } from '../store/authStore'
+import { supabase } from '../lib/supabase'
 import { CardView } from './CardView'
 import styles from './Shop.module.css'
 
@@ -22,10 +24,66 @@ export function Shop() {
   const spendCoins = usePartyStore((s) => s.spendCoins)
   const grantCoins = usePartyStore((s) => s.grantCoins)
   const activeBets = usePartyStore((s) => s.activeBets)
+  const focusPlayerId = usePartyStore((s) => s.focusPlayerId)
+  const syncCloudProfile = usePartyStore((s) => s.syncCloudProfile)
+  const session = useAuthStore((s) => s.session)
+  const profile = useAuthStore((s) => s.profile)
+  const refreshProfile = useAuthStore((s) => s.refreshProfile)
 
   const [buyerId, setBuyerId] = useState(players[0]?.id ?? '')
   const [giftTo, setGiftTo] = useState(players[1]?.id ?? '')
+  const [busy, setBusy] = useState(false)
   const buyer = players.find((p) => p.id === buyerId)
+
+  useEffect(() => {
+    if (!session || !profile || !focusPlayerId) return
+    setBuyerId(focusPlayerId)
+    syncCloudProfile(focusPlayerId, profile)
+  }, [session, profile, focusPlayerId, syncCloudProfile])
+
+  async function runCloudPurchase(
+    rpc: 'buy_skin' | 'buy_sip_pack' | 'set_active_skin',
+    params: Record<string, string | number>,
+  ): Promise<boolean> {
+    if (!session || !supabase) return false
+    setBusy(true)
+    const { error } = await supabase.rpc(rpc, params)
+    if (error) {
+      window.alert(`Achat impossible : ${error.message}`)
+      setBusy(false)
+      return false
+    }
+    await refreshProfile()
+    const fresh = useAuthStore.getState().profile
+    const localPlayerId = focusPlayerId ?? buyerId
+    if (fresh && localPlayerId) syncCloudProfile(localPlayerId, fresh)
+    setBusy(false)
+    return true
+  }
+
+  async function onBuySkin(skinId: SkinId, price: number) {
+    if (!session) {
+      buySkin(buyerId, skinId, price)
+      return
+    }
+    await runCloudPurchase('buy_skin', { p_skin_id: skinId, p_price: price })
+  }
+
+  async function onBuySipPack(sips: number, price: number) {
+    if (!session) {
+      buySipPack(buyerId, sips, price)
+      return
+    }
+    await runCloudPurchase('buy_sip_pack', { p_sips: sips, p_price: price })
+  }
+
+  async function onSetActiveSkin(skinId: SkinId) {
+    if (!session) {
+      setActiveSkin(buyerId, skinId)
+      return
+    }
+    await runCloudPurchase('set_active_skin', { p_skin_id: skinId })
+  }
 
   if (!players.length) {
     return (
@@ -52,7 +110,7 @@ export function Shop() {
 
       <label className={styles.label}>
         Acheteur
-        <select value={buyerId} onChange={(e) => setBuyerId(e.target.value)}>
+        <select value={buyerId} onChange={(e) => setBuyerId(e.target.value)} disabled={Boolean(session)}>
           {players.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name} — {p.coins} {CURRENCY}
@@ -82,7 +140,8 @@ export function Shop() {
                   <button
                     type="button"
                     className={active ? styles.activeBtn : styles.btn}
-                    onClick={() => setActiveSkin(buyerId, skin.id)}
+                    disabled={busy}
+                    onClick={() => void onSetActiveSkin(skin.id as SkinId)}
                   >
                     {active ? 'Équipé' : 'Équiper'}
                   </button>
@@ -90,8 +149,8 @@ export function Shop() {
                   <button
                     type="button"
                     className={styles.btn}
-                    disabled={!buyer || (skin.price > 0 && buyer.coins < skin.price)}
-                    onClick={() => buySkin(buyerId, skin.id as SkinId, skin.price)}
+                    disabled={busy || !buyer || (skin.price > 0 && buyer.coins < skin.price)}
+                    onClick={() => void onBuySkin(skin.id as SkinId, skin.price)}
                   >
                     Acheter
                   </button>
@@ -115,8 +174,8 @@ export function Shop() {
               <button
                 type="button"
                 className={styles.btn}
-                disabled={!buyer || buyer.coins < pack.price}
-                onClick={() => buySipPack(buyerId, pack.sips, pack.price)}
+                disabled={busy || !buyer || buyer.coins < pack.price}
+                onClick={() => void onBuySipPack(pack.sips, pack.price)}
               >
                 Acheter
               </button>

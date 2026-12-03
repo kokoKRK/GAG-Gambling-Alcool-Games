@@ -7,7 +7,9 @@ import {
   isRoomCodeValid,
   normalizeRoomCode,
 } from '../lib/roomPresence'
+import { roomMembersToPlayers } from '../lib/roomParty'
 import { useAuthStore } from './authStore'
+import { usePartyStore } from './partyStore'
 
 export type RoomStatus = 'open' | 'playing' | 'closed'
 
@@ -27,6 +29,10 @@ export interface RoomMember {
   chips: number
   is_online: boolean
   last_seen: string | null
+  /** Cosmétiques / banque de gorgées du profil (lecture seule, via RLS salon). */
+  active_skin: string | null
+  owned_skins: string[]
+  sip_bank: number
 }
 
 interface RoomState {
@@ -81,7 +87,44 @@ function toMember(row: Record<string, unknown>): RoomMember {
     chips: asNumber(row.chips, 0),
     is_online: row.is_online === true,
     last_seen: typeof row.last_seen === 'string' ? row.last_seen : null,
+    active_skin: profile && typeof profile.active_skin === 'string' ? profile.active_skin : null,
+    owned_skins:
+      profile && Array.isArray(profile.owned_skins)
+        ? profile.owned_skins.filter((s): s is string => typeof s === 'string')
+        : [],
+    sip_bank: profile && typeof profile.sip_bank === 'number' ? profile.sip_bank : 0,
   }
+}
+
+/** Vrai si l'utilisateur connecté est l'hôte du salon courant. */
+export function isCurrentUserHost(): boolean {
+  const room = useRoomStore.getState().room
+  const uid = currentUserId()
+  return Boolean(room && uid && room.host_id === uid)
+}
+
+/** Met à jour localement le salon courant (ex. statut après start/end match). */
+export function patchRoomLocal(patch: Partial<Pick<Room, 'status'>>): void {
+  const room = useRoomStore.getState().room
+  if (room) useRoomStore.setState({ room: { ...room, ...patch } })
+}
+
+/**
+ * Remplit le partyStore avec les membres du salon (user_id → Player),
+ * pour jouer à une table partagée. L'ancienne liste locale est sauvegardée.
+ */
+export function syncPartyFromRoomMembers(): void {
+  const { members } = useRoomStore.getState()
+  if (!members.length) return
+  const auth = useAuthStore.getState()
+  const myId = auth.user?.id ?? null
+  const party = usePartyStore.getState()
+  const players = roomMembersToPlayers(members, {
+    myId,
+    myCoins: auth.profile?.coins ?? null,
+    fallbackChips: party.startingChips,
+  })
+  party.enterOnlineParty(players, myId)
 }
 
 function errMessage(e: { message: string } | null | undefined, fallback: string): string {
@@ -342,7 +385,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     if (!supabase || !room) return
     const { data, error } = await supabase
       .from('room_members')
-      .select('user_id, chips, is_online, last_seen, joined_at, profiles(display_name, coins)')
+      .select('user_id, chips, is_online, last_seen, joined_at, profiles(display_name, coins, active_skin, owned_skins, sip_bank)')
       .eq('room_id', room.id)
       .order('joined_at', { ascending: true })
     if (error || !Array.isArray(data)) {

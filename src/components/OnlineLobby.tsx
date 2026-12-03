@@ -3,8 +3,19 @@ import { isMemberOnline, normalizeRoomCode } from '../lib/roomPresence'
 import { CURRENCY } from '../shop/catalog'
 import { supabaseConfigured, useAuthStore } from '../store/authStore'
 import { usePartyStore } from '../store/partyStore'
-import { useRoomStore } from '../store/roomStore'
+import { useMatchStore, type MatchGame } from '../store/matchStore'
+import { syncPartyFromRoomMembers, useRoomStore } from '../store/roomStore'
 import styles from './OnlineLobby.module.css'
+
+const GAME_ORDER: readonly MatchGame[] = ['blackjack', 'roulette', 'poker']
+const GAME_LABELS: Record<MatchGame, string> = {
+  blackjack: 'Blackjack',
+  roulette: 'Roulette',
+  poker: 'Poker',
+}
+
+/** Évite de renvoyer un invité à la table à chaque retour sur cet écran. */
+let autoNavKey: string | null = null
 
 export function OnlineLobby() {
   const setScreen = usePartyStore((s) => s.setScreen)
@@ -22,6 +33,16 @@ export function OnlineLobby() {
   const resume = useRoomStore((s) => s.resume)
   const clearError = useRoomStore((s) => s.clearError)
 
+  const refreshMembers = useRoomStore((s) => s.refreshMembers)
+
+  const match = useMatchStore((s) => s.match)
+  const matchBusy = useMatchStore((s) => s.busy)
+  const matchError = useMatchStore((s) => s.error)
+  const startMatch = useMatchStore((s) => s.startMatch)
+  const endMatch = useMatchStore((s) => s.endMatch)
+  const clearMatchError = useMatchStore((s) => s.clearError)
+  const setActiveGame = usePartyStore((s) => s.setActiveGame)
+
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -36,7 +57,45 @@ export function OnlineLobby() {
     if (user) void resume()
   }, [user, resume])
 
-  useEffect(() => () => clearError(), [clearError])
+  useEffect(
+    () => () => {
+      clearError()
+      clearMatchError()
+    },
+    [clearError, clearMatchError],
+  )
+
+  const isHost = Boolean(room && user && room.host_id === user.id)
+
+  /** Hydrate les joueurs depuis les membres du salon puis ouvre la table. */
+  function goToTable(game: MatchGame) {
+    syncPartyFromRoomMembers()
+    setActiveGame(game)
+    setScreen('table')
+  }
+
+  async function onStart(game: MatchGame) {
+    if (await startMatch(game)) {
+      autoNavKey = room ? `${room.id}:${game}` : null
+      // Les membres peuvent être à jour : on les relit avant de peupler la table
+      await refreshMembers()
+      goToTable(game)
+    }
+  }
+
+  // Invités : dès qu'une table apparaît (ou que le salon passe « en jeu »), on les y emmène
+  useEffect(() => {
+    if (!match) {
+      autoNavKey = null
+      return
+    }
+    if (!room || isHost || members.length === 0) return
+    const key = `${room.id}:${match.game}`
+    if (autoNavKey === key) return
+    autoNavKey = key
+    goToTable(match.game)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match, room, isHost, members.length])
 
   async function onJoin(e: FormEvent) {
     e.preventDefault()
@@ -182,6 +241,61 @@ export function OnlineLobby() {
               })}
             </ul>
           )}
+
+          <section className={styles.tableZone} aria-label="Table partagée">
+            <span className={styles.label}>Table partagée</span>
+            {matchError && (
+              <p className={styles.err} role="alert">
+                {matchError}
+              </p>
+            )}
+            {match ? (
+              <>
+                <p className={styles.meta}>
+                  Table en cours : <strong>{GAME_LABELS[match.game]}</strong>
+                </p>
+                <div className={styles.gameRow}>
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    disabled={members.length === 0}
+                    onClick={() => goToTable(match.game)}
+                  >
+                    Rejoindre la table
+                  </button>
+                  {isHost && (
+                    <button
+                      type="button"
+                      className={styles.btnGhost}
+                      disabled={matchBusy}
+                      onClick={() => void endMatch()}
+                    >
+                      Retour salon
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : isHost ? (
+              <>
+                <p className={styles.muted}>Choisis un jeu : tous les joueurs du salon seront à la table.</p>
+                <div className={styles.gameRow}>
+                  {GAME_ORDER.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      className={styles.btn}
+                      disabled={matchBusy || members.length === 0}
+                      onClick={() => void onStart(g)}
+                    >
+                      {GAME_LABELS[g]}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className={styles.muted}>En attente du lancement d’une table par l’hôte…</p>
+            )}
+          </section>
 
           <button type="button" className={styles.btnDanger} onClick={() => void leaveRoom()}>
             {room.host_id === myId ? 'Fermer le salon' : 'Quitter le salon'}

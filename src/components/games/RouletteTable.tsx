@@ -12,6 +12,9 @@ import {
 } from '../../games/roulette'
 import { CURRENCY } from '../../shop/catalog'
 import { usePartyStore, type Player } from '../../store/partyStore'
+import { useAuthStore } from '../../store/authStore'
+import { useMatchStore, type MatchPhase } from '../../store/matchStore'
+import { useRoomStore } from '../../store/roomStore'
 import { playDeal, playWin } from '../../lib/sound'
 import { TurnBanner } from '../TurnBanner'
 import styles from './TableShared.module.css'
@@ -110,6 +113,21 @@ interface Settled {
   sips: number
 }
 
+function remoteBets(value: unknown): RouletteBet[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((bet): bet is RouletteBet => {
+    if (!bet || typeof bet !== 'object') return false
+    const row = bet as Partial<RouletteBet>
+    return (
+      typeof row.id === 'string' &&
+      typeof row.playerId === 'string' &&
+      typeof row.kind === 'string' &&
+      typeof row.amount === 'number' &&
+      (row.value === undefined || typeof row.value === 'number')
+    )
+  })
+}
+
 /* -------------------------------------------------------------------------- */
 /* Composant                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -121,6 +139,13 @@ export function RouletteTable() {
   const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
   const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
   const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
+  const room = useRoomStore((s) => s.room)
+  const user = useAuthStore((s) => s.user)
+  const matchGame = useMatchStore((s) => s.game)
+  const matchState = useMatchStore((s) => s.state)
+  const connectMatch = useMatchStore((s) => s.connect)
+  const disconnectMatch = useMatchStore((s) => s.disconnect)
+  const patchMatch = useMatchStore((s) => s.patch)
 
   const [actorId, setActorId] = useState(players[0]?.id ?? '')
   const [amount, setAmount] = useState<number>(25)
@@ -138,9 +163,59 @@ export function RouletteTable() {
   const [spinMs, setSpinMs] = useState(SPIN_MS)
   const timer = useRef<number | undefined>(undefined)
   const dropTimer = useRef<number | undefined>(undefined)
+  const spinId = useRef<string | null>(null)
 
   const actor = players.find((p) => p.id === actorId) ?? players[0]
   const effectiveActorId = actor?.id ?? ''
+  const isHost = Boolean(room && user && room.host_id === user.id)
+  const onlineRoulette = Boolean(room && matchGame === 'roulette')
+
+  useEffect(() => {
+    if (!room) {
+      disconnectMatch()
+      return
+    }
+    void connectMatch(room.id, room.host_id === user?.id, 'roulette')
+    return () => disconnectMatch()
+  }, [room, user?.id, connectMatch, disconnectMatch])
+
+  useEffect(() => {
+    if (!onlineRoulette) return
+    const nextBets = remoteBets(matchState.bets)
+    const resultNumber =
+      typeof matchState.resultNumber === 'number' &&
+      Number.isInteger(matchState.resultNumber) &&
+      matchState.resultNumber >= 0 &&
+      matchState.resultNumber <= 36
+        ? matchState.resultNumber
+        : null
+    const nextSpinning = matchState.spinning === true
+    const nextSpinId = typeof matchState.spinId === 'string' ? matchState.spinId : null
+    setBets(nextBets)
+    setSpinning(nextSpinning)
+    setResult(
+      resultNumber === null ? null : { number: resultNumber, color: colorOf(resultNumber) },
+    )
+    if (nextSpinning && nextSpinId && nextSpinId !== spinId.current) {
+      spinId.current = nextSpinId
+      if (!isHost) playDeal()
+    }
+  }, [onlineRoulette, matchState, isHost])
+
+  function syncOnline(
+    nextBets: RouletteBet[],
+    resultNumber: number | null,
+    isSpinning: boolean,
+    phase: MatchPhase,
+  ) {
+    if (!onlineRoulette) return
+    void patchMatch(phase, {
+      bets: nextBets,
+      resultNumber,
+      spinning: isSpinning,
+      spinId: spinId.current,
+    })
+  }
 
   useEffect(() => {
     setTurnPlayer(effectiveActorId || null)
@@ -200,28 +275,34 @@ export function RouletteTable() {
     }
     setNotice('')
     setLastRound([])
-    setBets((b) => [...b, { id: betId(), playerId: actor.id, kind, amount, value }])
+    const next = [...bets, { id: betId(), playerId: actor.id, kind, amount, value }]
+    setBets(next)
+    syncOnline(next, result?.number ?? null, false, 'betting')
   }
 
   function undo() {
     if (spinning || !actor) return
-    setBets((list) => {
-      for (let i = list.length - 1; i >= 0; i--) {
-        if (list[i].playerId === actor.id) return list.filter((_, j) => j !== i)
+    let next = bets
+    for (let i = bets.length - 1; i >= 0; i--) {
+      if (bets[i].playerId === actor.id) {
+        next = bets.filter((_, j) => j !== i)
+        break
       }
-      return list
-    })
+    }
+    setBets(next)
+    syncOnline(next, result?.number ?? null, false, 'betting')
     setNotice('')
   }
 
   function clearAll() {
     if (spinning) return
     setBets([])
+    syncOnline([], result?.number ?? null, false, 'betting')
     setNotice('')
   }
 
   function doSpin() {
-    if (!bets.length || spinning) return
+    if (!bets.length || spinning || (onlineRoulette && !isHost)) return
     const snapshot = bets
     const res = spin()
     const reduce =
@@ -241,6 +322,8 @@ export function RouletteTable() {
     setNotice('')
     setLastRound([])
     setBallIn(false) // la bille quitte sa poche et rejoint la piste
+    spinId.current = crypto.randomUUID()
+    syncOnline(snapshot, res.number, true, 'playing')
     playDeal()
     requestAnimationFrame(() => {
       setWheelAngle(nextWheel)
@@ -267,6 +350,7 @@ export function RouletteTable() {
       resolveSideBets((b) => b.offerId === 'bet-roulette-rouge', res.color === 'red')
       setBets([])
       setSpinning(false)
+      syncOnline([], res.number, false, 'settled')
     }, ms + 150)
   }
 
@@ -554,8 +638,17 @@ export function RouletteTable() {
               <button type="button" onClick={clearAll} disabled={spinning || !hasBets}>
                 Tout retirer
               </button>
-              <button type="button" className={local.spinBtn} onClick={doSpin} disabled={!hasBets || spinning}>
-                {spinning ? 'Rien ne va plus' : 'Lancer la bille'}
+              <button
+                type="button"
+                className={local.spinBtn}
+                onClick={doSpin}
+                disabled={!hasBets || spinning || (onlineRoulette && !isHost)}
+              >
+                {spinning
+                  ? 'Rien ne va plus'
+                  : onlineRoulette && !isHost
+                    ? 'L’hôte lance la bille'
+                    : 'Lancer la bille'}
               </button>
             </div>
             <p className={local.notice} role="status">

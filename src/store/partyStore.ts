@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { applyDailyReset, DAILY_COINS, todayLocalISO } from '../lib/economy'
+import { PLAYER_COLORS } from '../lib/playerColors'
+import type { RoomPlayerInput } from '../lib/roomParty'
 import { CARD_SKINS, STARTING_COINS } from '../shop/catalog'
 import type { SkinId } from '../shop/types'
 
@@ -53,6 +55,14 @@ interface PartyState {
   turnPlayerId: string | null
   /** Joueur dont on affiche le portefeuille perso dans la barre */
   focusPlayerId: string | null
+  /** Table en ligne : `players` vient des membres du salon (non persisté). */
+  onlineMode: boolean
+  /** Joueurs du lobby local mis de côté pendant une table en ligne. */
+  offlineBackup: Player[] | null
+  /** Remplace les joueurs par ceux du salon (idempotent : garde jetons/gorgées déjà en jeu). */
+  enterOnlineParty: (players: RoomPlayerInput[], focusId: string | null) => void
+  /** Restaure le lobby local. */
+  exitOnlineParty: () => void
   verifyAge: () => void
   setScreen: (screen: Screen) => void
   setActiveGame: (game: GameId) => void
@@ -72,6 +82,15 @@ interface PartyState {
   buySkin: (playerId: string, skinId: SkinId, price: number) => boolean
   setActiveSkin: (playerId: string, skinId: SkinId) => void
   buySipPack: (playerId: string, sips: number, price: number) => boolean
+  syncCloudProfile: (
+    playerId: string,
+    profile: {
+      coins: number
+      sip_bank: number
+      owned_skins: string[]
+      active_skin: string
+    },
+  ) => void
   giftSip: (fromId: string, toId: string, sips?: number) => boolean
   placeSideBet: (playerId: string, offerId: string, stake: number, payout: number) => boolean
   resolveSideBets: (predicate: (bet: ActiveSideBet) => boolean, won: boolean) => void
@@ -79,7 +98,6 @@ interface PartyState {
 }
 
 /** État local non fiable — ne jamais l'envoyer comme vérité au backend. */
-const PLAYER_COLORS = ['#c9a227', '#c45c4a', '#3d9b6a', '#6ea8d9', '#d4a574', '#b07cc6', '#e8e0c8', '#7ec8a3']
 const HEX = /^#[0-9a-fA-F]{6}$/
 const MAX_COINS = 1_000_000
 const MAX_CHIPS = 50_000
@@ -136,6 +154,62 @@ export const usePartyStore = create<PartyState>()(
       activeBets: [],
       turnPlayerId: null,
       focusPlayerId: null,
+      onlineMode: false,
+      offlineBackup: null,
+
+      enterOnlineParty: (inputs, focusId) => {
+        const state = get()
+        const previous = state.onlineMode ? state.players : []
+        const backup = state.onlineMode ? state.offlineBackup : state.players
+        const today = todayLocalISO()
+        const players = inputs.map((inp) => {
+          const prev = previous.find((p) => p.id === inp.id)
+          if (prev) {
+            // Resynchronisation en cours de partie : l'état de table local prime
+            return migratePlayer({
+              ...prev,
+              name: inp.name,
+              color: inp.color,
+              ownedSkins: inp.ownedSkins as Player['ownedSkins'],
+              activeSkin: inp.activeSkin as Player['activeSkin'],
+              lastDailyReset: today,
+            })
+          }
+          return migratePlayer({
+            ...inp,
+            ownedSkins: inp.ownedSkins as Player['ownedSkins'],
+            activeSkin: inp.activeSkin as Player['activeSkin'],
+            totalSips: 0,
+            lastDailyReset: today,
+          })
+        })
+        set({
+          onlineMode: true,
+          offlineBackup: backup,
+          players,
+          focusPlayerId: focusId && players.some((p) => p.id === focusId) ? focusId : (players[0]?.id ?? null),
+          turnPlayerId: null,
+          lastPenalty: state.onlineMode ? state.lastPenalty : null,
+          penaltyQueue: state.onlineMode ? state.penaltyQueue : [],
+          activeBets: state.onlineMode ? state.activeBets : [],
+        })
+      },
+
+      exitOnlineParty: () => {
+        const state = get()
+        if (!state.onlineMode) return
+        const players = state.offlineBackup ?? []
+        set({
+          onlineMode: false,
+          offlineBackup: null,
+          players,
+          focusPlayerId: players[0]?.id ?? null,
+          turnPlayerId: null,
+          lastPenalty: null,
+          penaltyQueue: [],
+          activeBets: [],
+        })
+      },
 
       verifyAge: () => set({ ageVerified: true, screen: 'home' }),
       setScreen: (screen) => set({ screen }),
@@ -316,6 +390,29 @@ export const usePartyStore = create<PartyState>()(
         return true
       },
 
+      syncCloudProfile: (playerId, profile) => {
+        const knownSkins = new Set(CARD_SKINS.map((skin) => skin.id))
+        const ownedSkins = profile.owned_skins.filter((id): id is SkinId =>
+          knownSkins.has(id as SkinId),
+        )
+        const activeSkin = knownSkins.has(profile.active_skin as SkinId)
+          ? (profile.active_skin as SkinId)
+          : ownedSkins[0] ?? 'felt-classic'
+        set({
+          players: get().players.map((player) =>
+            player.id === playerId
+              ? {
+                  ...player,
+                  coins: clampInt(profile.coins, 0, MAX_COINS, player.coins),
+                  sipBank: clampInt(profile.sip_bank, 0, 10_000, player.sipBank),
+                  ownedSkins: ownedSkins.length ? ownedSkins : ['felt-classic'],
+                  activeSkin,
+                }
+              : player,
+          ),
+        })
+      },
+
       giftSip: (fromId, toId, sips = 1) => {
         if (!Number.isFinite(sips) || sips <= 0) return false
         const n = Math.floor(sips)
@@ -387,11 +484,12 @@ export const usePartyStore = create<PartyState>()(
       name: 'gag-party-v2',
       partialize: (s) => ({
         ageVerified: s.ageVerified,
-        players: s.players,
+        // Ne jamais persister les joueurs d'un salon en ligne : le lobby local reste intact
+        players: s.onlineMode && s.offlineBackup ? s.offlineBackup : s.players,
         startingChips: s.startingChips,
         chipsPerSip: s.chipsPerSip,
         sipHistory: s.sipHistory,
-        activeBets: s.activeBets,
+        activeBets: s.onlineMode ? [] : s.activeBets,
       }),
       merge: (persisted, current) => {
         const p = persisted as Partial<PartyState> | undefined
