@@ -11,6 +11,14 @@ export interface Player {
   color: string
 }
 
+export interface SipEvent {
+  id: string
+  at: number
+  playerId: string
+  sips: number
+  reason: string
+}
+
 export type Screen = 'age-gate' | 'home' | 'lobby' | 'table'
 
 interface PartyState {
@@ -22,6 +30,7 @@ interface PartyState {
   chipsPerSip: number
   lastPenalty: { playerId: string; sips: number; reason: string } | null
   penaltyQueue: { playerId: string; sips: number; reason: string }[]
+  sipHistory: SipEvent[]
   verifyAge: () => void
   setScreen: (screen: Screen) => void
   setActiveGame: (game: GameId) => void
@@ -31,6 +40,8 @@ interface PartyState {
   applyChipDelta: (playerId: string, delta: number, reason?: string) => void
   clearPenalty: () => void
   setStartingChips: (n: number) => void
+  setChipsPerSip: (n: number) => void
+  clearSipHistory: () => void
 }
 
 const PLAYER_COLORS = ['#c9a227', '#c45c4a', '#3d9b6a', '#6ea8d9', '#d4a574', '#b07cc6', '#e8e0c8', '#7ec8a3']
@@ -50,6 +61,7 @@ export const usePartyStore = create<PartyState>()(
       chipsPerSip: 25,
       lastPenalty: null,
       penaltyQueue: [],
+      sipHistory: [],
 
       verifyAge: () => set({ ageVerified: true, screen: 'home' }),
 
@@ -90,6 +102,7 @@ export const usePartyStore = create<PartyState>()(
           players: get().players.map((p) => ({ ...p, chips: startingChips, totalSips: 0 })),
           lastPenalty: null,
           penaltyQueue: [],
+          sipHistory: [],
         })
       },
 
@@ -114,10 +127,19 @@ export const usePartyStore = create<PartyState>()(
           return
         }
 
+        const historyEntry: SipEvent = {
+          id: uid(),
+          at: Date.now(),
+          playerId: newPenalty.playerId,
+          sips: newPenalty.sips,
+          reason: newPenalty.reason,
+        }
+        const sipHistory = [historyEntry, ...state.sipHistory].slice(0, 40)
+
         if (!state.lastPenalty) {
-          set({ players, lastPenalty: newPenalty, penaltyQueue: state.penaltyQueue })
+          set({ players, lastPenalty: newPenalty, penaltyQueue: state.penaltyQueue, sipHistory })
         } else {
-          set({ players, penaltyQueue: [...state.penaltyQueue, newPenalty] })
+          set({ players, penaltyQueue: [...state.penaltyQueue, newPenalty], sipHistory })
         }
       },
 
@@ -128,6 +150,10 @@ export const usePartyStore = create<PartyState>()(
       },
 
       setStartingChips: (n) => set({ startingChips: Math.max(50, Math.min(5000, n)) }),
+
+      setChipsPerSip: (n) => set({ chipsPerSip: Math.max(5, Math.min(200, Math.floor(n) || 25)) }),
+
+      clearSipHistory: () => set({ sipHistory: [] }),
     }),
     {
       name: 'gag-party-v1',
@@ -136,6 +162,7 @@ export const usePartyStore = create<PartyState>()(
         players: s.players,
         startingChips: s.startingChips,
         chipsPerSip: s.chipsPerSip,
+        sipHistory: s.sipHistory,
       }),
     },
   ),

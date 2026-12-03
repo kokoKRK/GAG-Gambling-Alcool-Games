@@ -152,6 +152,16 @@ export function BlackjackTable() {
             <button type="button" onClick={onDouble}>
               Doubler
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!activePlayer) return
+                applyChipDelta(activePlayer.id, -1, 'Règle maison : refuse de doubler → 1 gorgée')
+              }}
+              title="Si tu refuses le double sur une main à doubler, bois 1 gorgée"
+            >
+              Refuser le double (1 gorgée)
+            </button>
           </div>
         </div>
       ) : null}

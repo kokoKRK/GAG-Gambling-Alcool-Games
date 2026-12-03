@@ -25,6 +25,7 @@ export function PokerTable() {
   const [table, setTable] = useState<PT | null>(null)
   const [raiseTo, setRaiseTo] = useState(40)
   const [startChips, setStartChips] = useState<Record<string, number>>({})
+  const [revealed, setRevealed] = useState(false)
 
   const actingId =
     table && table.currentPlayerIndex >= 0
@@ -65,6 +66,7 @@ export function PokerTable() {
     setStartChips(Object.fromEntries(started.players.map((p) => [p.id, players.find((x) => x.id === p.id)?.chips ?? p.chips])))
     setRaiseTo(started.currentBet + started.minRaise)
     playDeal()
+    setRevealed(false)
     setTable(started)
   }
 
@@ -99,6 +101,7 @@ export function PokerTable() {
         type === 'raise'
           ? playerAction(table, actingId, { type: 'raise', to: raiseTo })
           : playerAction(table, actingId, { type })
+      setRevealed(false)
       applySettlement(next)
     } catch (err) {
       console.warn(err)
@@ -136,11 +139,15 @@ export function PokerTable() {
         <div className={styles.seats}>
           {(table?.players ?? []).map((seat, idx) => {
             const p = players.find((x) => x.id === seat.id)
-            const show = table?.phase === 'showdown' || table?.phase === 'settled' || idx === table?.currentPlayerIndex
+            const isActor = idx === table?.currentPlayerIndex
+            const show =
+              table?.phase === 'showdown' ||
+              table?.phase === 'settled' ||
+              (isActor && revealed)
             return (
               <div
                 key={seat.id}
-                className={`${styles.seat} ${idx === table?.currentPlayerIndex ? styles.active : ''}`}
+                className={`${styles.seat} ${isActor ? styles.active : ''}`}
               >
                 <strong>
                   {p?.name ?? seat.name}
@@ -174,36 +181,44 @@ export function PokerTable() {
           <>
             <p>
               Tour de <strong>{acting?.name}</strong>
-              {heroEval ? ` · ${heroEval.label}` : ''}
+              {revealed && heroEval ? ` · ${heroEval.label}` : ''}
             </p>
-            <label className={styles.betLabel}>
-              Relancer à
-              <input
-                type="number"
-                min={actions?.minRaiseTo ?? 0}
-                max={actions?.maxRaiseTo ?? 0}
-                step={10}
-                value={raiseTo}
-                onChange={(e) => setRaiseTo(Number(e.target.value))}
-              />
-            </label>
-            <div className={styles.actions}>
-              <button type="button" disabled={!actions?.canFold} onClick={() => act('fold')}>
-                Fold
+            {!revealed ? (
+              <button type="button" className={styles.primary} onClick={() => setRevealed(true)}>
+                {acting?.name} — révéler mes cartes
               </button>
-              <button type="button" disabled={!actions?.canCheck} onClick={() => act('check')}>
-                Check
-              </button>
-              <button type="button" disabled={!actions?.canCall} onClick={() => act('call')}>
-                Call {actions?.callAmount ? `(${actions.callAmount})` : ''}
-              </button>
-              <button type="button" disabled={!actions?.canRaise} onClick={() => act('raise')}>
-                Raise
-              </button>
-              <button type="button" onClick={() => act('allin')}>
-                Tapis
-              </button>
-            </div>
+            ) : (
+              <>
+                <label className={styles.betLabel}>
+                  Relancer à
+                  <input
+                    type="number"
+                    min={actions?.minRaiseTo ?? 0}
+                    max={actions?.maxRaiseTo ?? 0}
+                    step={10}
+                    value={raiseTo}
+                    onChange={(e) => setRaiseTo(Number(e.target.value))}
+                  />
+                </label>
+                <div className={styles.actions}>
+                  <button type="button" disabled={!actions?.canFold} onClick={() => act('fold')}>
+                    Fold
+                  </button>
+                  <button type="button" disabled={!actions?.canCheck} onClick={() => act('check')}>
+                    Check
+                  </button>
+                  <button type="button" disabled={!actions?.canCall} onClick={() => act('call')}>
+                    Call {actions?.callAmount ? `(${actions.callAmount})` : ''}
+                  </button>
+                  <button type="button" disabled={!actions?.canRaise} onClick={() => act('raise')}>
+                    Raise
+                  </button>
+                  <button type="button" onClick={() => act('allin')}>
+                    Tapis
+                  </button>
+                </div>
+              </>
+            )}
           </>
         )}
       </div>

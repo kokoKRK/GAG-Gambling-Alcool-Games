@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { usePartyStore } from '../store/partyStore'
 import { Scoreboard } from './Scoreboard'
+import { SipHistory } from './SipHistory'
 import styles from './Lobby.module.css'
 
 export function Lobby() {
@@ -14,6 +15,7 @@ export function Lobby() {
   const setScreen = usePartyStore((s) => s.setScreen)
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
   const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+  const setChipsPerSip = usePartyStore((s) => s.setChipsPerSip)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -56,19 +58,38 @@ export function Lobby() {
         </div>
       </form>
 
-      <label className={styles.label} htmlFor="chips">
-        Jetons de départ
-      </label>
-      <input
-        id="chips"
-        className={styles.chips}
-        type="number"
-        min={50}
-        max={5000}
-        step={50}
-        value={startingChips}
-        onChange={(e) => setStartingChips(Number(e.target.value))}
-      />
+      <div className={styles.settings}>
+        <div>
+          <label className={styles.label} htmlFor="chips">
+            Jetons de départ
+          </label>
+          <input
+            id="chips"
+            className={styles.chips}
+            type="number"
+            min={50}
+            max={5000}
+            step={50}
+            value={startingChips}
+            onChange={(e) => setStartingChips(Number(e.target.value))}
+          />
+        </div>
+        <div>
+          <label className={styles.label} htmlFor="cps">
+            Jetons / gorgée
+          </label>
+          <input
+            id="cps"
+            className={styles.chips}
+            type="number"
+            min={5}
+            max={200}
+            step={5}
+            value={chipsPerSip}
+            onChange={(e) => setChipsPerSip(Number(e.target.value))}
+          />
+        </div>
+      </div>
 
       <ul className={styles.list}>
         {players.map((p) => (
@@ -117,6 +138,7 @@ export function Lobby() {
       </div>
 
       <Scoreboard />
+      <SipHistory />
     </div>
   )
 }

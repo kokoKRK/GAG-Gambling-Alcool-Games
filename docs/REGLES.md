@@ -14,6 +14,7 @@
 - Blackjack naturel paie **3:2**
 - Croupier tire jusqu’à 16, **reste sur 17** (y compris soft 17)
 - Bust ou perte de mise → gorgées selon jetons perdus
+- **Règle maison** : « Refuser le double » = 1 gorgée (option de soirée)
 
 ## Roulette
 
@@ -29,3 +30,4 @@
 - Rues : préflop → flop → turn → river → showdown
 - Fold / check / call / raise
 - À la fin de la main, la variation de stack se convertit en gorgées si négative
+- **Passe-téléphone** : les hole cards restent cachées jusqu’à « révéler mes cartes »

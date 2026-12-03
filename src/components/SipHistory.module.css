@@ -1,0 +1,70 @@
+.wrap {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(107, 30, 42, 0.45);
+  background: rgba(107, 30, 42, 0.12);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--brass-soft);
+}
+
+.head button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.wrap ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.wrap li {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr auto;
+  grid-template-areas:
+    "time who sips"
+    "time reason reason";
+  gap: 0.15rem 0.5rem;
+  font-size: 0.88rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(242, 232, 213, 0.08);
+}
+
+.time {
+  grid-area: time;
+  color: var(--muted);
+}
+.who {
+  grid-area: who;
+  font-weight: 700;
+}
+.sips {
+  grid-area: sips;
+  color: var(--brass);
+  font-weight: 700;
+}
+.reason {
+  grid-area: reason;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
