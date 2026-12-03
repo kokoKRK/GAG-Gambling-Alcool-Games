@@ -1,0 +1,144 @@
+import { useState } from 'react'
+import { betId, colorOf, settleBets, spin, type BetKind, type RouletteBet } from '../../games/roulette'
+import { usePartyStore } from '../../store/partyStore'
+import { PlayerRail } from '../PlayerRail'
+import styles from './TableShared.module.css'
+import local from './RouletteTable.module.css'
+
+const QUICK: { kind: BetKind; label: string; value?: number }[] = [
+  { kind: 'red', label: 'Rouge' },
+  { kind: 'black', label: 'Noir' },
+  { kind: 'odd', label: 'Impair' },
+  { kind: 'even', label: 'Pair' },
+  { kind: 'low', label: '1–18' },
+  { kind: 'high', label: '19–36' },
+  { kind: 'dozen', label: 'Douz. 1', value: 1 },
+  { kind: 'dozen', label: 'Douz. 2', value: 2 },
+  { kind: 'dozen', label: 'Douz. 3', value: 3 },
+]
+
+export function RouletteTable() {
+  const players = usePartyStore((s) => s.players)
+  const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
+  const setActiveGame = usePartyStore((s) => s.setActiveGame)
+  const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+
+  const [actorId, setActorId] = useState(players[0]?.id ?? '')
+  const [amount, setAmount] = useState(25)
+  const [bets, setBets] = useState<RouletteBet[]>([])
+  const [result, setResult] = useState<{ number: number; color: string } | null>(null)
+  const [spinning, setSpinning] = useState(false)
+
+  function addBet(kind: BetKind, value?: number) {
+    if (!actorId || amount <= 0) return
+    setBets((b) => [...b, { id: betId(), playerId: actorId, kind, amount, value }])
+  }
+
+  function addStraight(n: number) {
+    addBet('straight', n)
+  }
+
+  function doSpin() {
+    if (!bets.length || spinning) return
+    setSpinning(true)
+    setResult(null)
+    window.setTimeout(() => {
+      const res = spin()
+      setResult(res)
+      const settled = settleBets(bets, res, chipsPerSip)
+      for (const s of settled) {
+        if (s.delta !== 0) {
+          applyChipDelta(
+            s.playerId,
+            s.delta,
+            s.delta < 0 ? `Roulette — bois ${s.sips} gorgée(s)` : 'Roulette gagnée',
+          )
+        }
+      }
+      setBets([])
+      setSpinning(false)
+    }, 900)
+  }
+
+  return (
+    <div className={styles.wrap}>
+      <div className={styles.top}>
+        <button type="button" className={styles.link} onClick={() => setActiveGame('lobby')}>
+          ← Lobby
+        </button>
+        <h1>Roulette</h1>
+        <p className={styles.hint}>Européenne · 0 vert · {chipsPerSip} jetons ≈ 1 gorgée</p>
+      </div>
+      <PlayerRail />
+
+      <div className={`${styles.felt} ${local.wheelArea}`}>
+        <div className={`${local.ball} ${spinning ? local.spin : ''}`} aria-hidden />
+        <p className={local.result}>
+          {result ? (
+            <>
+              <span className={local[`c_${result.color}` as 'c_red' | 'c_black' | 'c_green']}>
+                {result.number}
+              </span>
+              <span> {result.color === 'red' ? 'rouge' : result.color === 'black' ? 'noir' : 'vert'}</span>
+            </>
+          ) : spinning ? (
+            'La bille tourne…'
+          ) : (
+            'Placez vos jetons'
+          )}
+        </p>
+      </div>
+
+      <div className={styles.panel}>
+        <label className={styles.betLabel}>
+          Joueur
+          <select value={actorId} onChange={(e) => setActorId(e.target.value)}>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.chips})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.betLabel}>
+          Mise
+          <input
+            type="number"
+            min={5}
+            step={5}
+            value={amount}
+            onChange={(e) => setAmount(Number(e.target.value))}
+          />
+        </label>
+        <div className={local.quick}>
+          {QUICK.map((q) => (
+            <button key={q.label} type="button" onClick={() => addBet(q.kind, q.value)}>
+              {q.label}
+            </button>
+          ))}
+        </div>
+        <div className={local.grid}>
+          {Array.from({ length: 37 }, (_, n) => (
+            <button
+              key={n}
+              type="button"
+              className={local[colorOf(n)]}
+              onClick={() => addStraight(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <p className={styles.hint}>{bets.length} mise(s) en attente</p>
+        <div className={styles.actions}>
+          <button type="button" onClick={() => setBets([])}>
+            Vider
+          </button>
+          <button type="button" className={styles.primary} onClick={doSpin} disabled={!bets.length}>
+            Lancer
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

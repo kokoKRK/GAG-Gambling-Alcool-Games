@@ -1,0 +1,116 @@
+import { useState, type FormEvent } from 'react'
+import { usePartyStore } from '../store/partyStore'
+import styles from './Lobby.module.css'
+
+export function Lobby() {
+  const [name, setName] = useState('')
+  const players = usePartyStore((s) => s.players)
+  const addPlayer = usePartyStore((s) => s.addPlayer)
+  const removePlayer = usePartyStore((s) => s.removePlayer)
+  const resetBankrolls = usePartyStore((s) => s.resetBankrolls)
+  const startingChips = usePartyStore((s) => s.startingChips)
+  const setStartingChips = usePartyStore((s) => s.setStartingChips)
+  const setScreen = usePartyStore((s) => s.setScreen)
+  const setActiveGame = usePartyStore((s) => s.setActiveGame)
+  const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    addPlayer(name)
+    setName('')
+  }
+
+  return (
+    <div className={styles.page}>
+      <button type="button" className={styles.back} onClick={() => setScreen('home')}>
+        ← Accueil
+      </button>
+
+      <header className={styles.header}>
+        <h1>Lobby de soirée</h1>
+        <p>
+          Ajoute jusqu&apos;à 8 joueurs. {chipsPerSip} jetons perdus ≈ 1 gorgée. 18+ uniquement.
+        </p>
+      </header>
+
+      <form className={styles.form} onSubmit={onSubmit}>
+        <label className={styles.label} htmlFor="player-name">
+          Prénom / pseudo
+        </label>
+        <div className={styles.row}>
+          <input
+            id="player-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ex. Léa"
+            maxLength={16}
+            autoComplete="off"
+          />
+          <button type="submit" disabled={players.length >= 8}>
+            Ajouter
+          </button>
+        </div>
+      </form>
+
+      <label className={styles.label} htmlFor="chips">
+        Jetons de départ
+      </label>
+      <input
+        id="chips"
+        className={styles.chips}
+        type="number"
+        min={50}
+        max={5000}
+        step={50}
+        value={startingChips}
+        onChange={(e) => setStartingChips(Number(e.target.value))}
+      />
+
+      <ul className={styles.list}>
+        {players.map((p) => (
+          <li key={p.id} className={styles.player}>
+            <span className={styles.dot} style={{ background: p.color }} aria-hidden />
+            <span className={styles.name}>{p.name}</span>
+            <span className={styles.meta}>
+              {p.chips} ✦ · {p.totalSips} gorgées
+            </span>
+            <button type="button" className={styles.remove} onClick={() => removePlayer(p.id)}>
+              Retirer
+            </button>
+          </li>
+        ))}
+        {!players.length && <li className={styles.empty}>Personne à la table pour l&apos;instant.</li>}
+      </ul>
+
+      <div className={styles.actions}>
+        <button type="button" className={styles.ghost} onClick={resetBankrolls} disabled={!players.length}>
+          Reset jetons
+        </button>
+        <button
+          type="button"
+          className={styles.primary}
+          disabled={players.length < 1}
+          onClick={() => setActiveGame('blackjack')}
+        >
+          Ouvrir le blackjack
+        </button>
+        <button
+          type="button"
+          className={styles.primary}
+          disabled={players.length < 1}
+          onClick={() => setActiveGame('roulette')}
+        >
+          Roulette
+        </button>
+        <button
+          type="button"
+          className={styles.primary}
+          disabled={players.length < 2}
+          onClick={() => setActiveGame('poker')}
+        >
+          Poker (2+)
+        </button>
+      </div>
+    </div>
+  )
+}

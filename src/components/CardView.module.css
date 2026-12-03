@@ -1,0 +1,48 @@
+.card {
+  width: 64px;
+  height: 90px;
+  border-radius: 8px;
+  background: var(--ivory);
+  display: grid;
+  place-content: center;
+  gap: 0.1rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(10, 10, 11, 0.12);
+  font-family: var(--font-display);
+  font-weight: 700;
+  user-select: none;
+}
+
+.small {
+  width: 48px;
+  height: 68px;
+  font-size: 0.85rem;
+}
+
+.back {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      #6b1e2a 0 6px,
+      #4a1520 6px 12px
+    );
+  border: 2px solid var(--brass);
+}
+
+.red {
+  color: #9b1c2c;
+}
+
+.black {
+  color: #1a1a1a;
+}
+
+.rank {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.suit {
+  font-size: 1.25rem;
+  line-height: 1;
+}

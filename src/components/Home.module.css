@@ -1,0 +1,122 @@
+.page {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.hero {
+  min-height: min(72vh, 640px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid rgba(201, 162, 39, 0.2);
+  background:
+    radial-gradient(ellipse 70% 80% at 15% 40%, rgba(11, 61, 46, 0.55), transparent 60%),
+    radial-gradient(ellipse 50% 60% at 85% 70%, rgba(107, 30, 42, 0.35), transparent 55%);
+}
+
+.brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(5rem, 18vw, 9rem);
+  line-height: 0.85;
+  color: var(--brass);
+}
+
+.headline {
+  margin: 1rem 0 0;
+  max-width: 14ch;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  line-height: 1.15;
+}
+
+.sub {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  max-width: 36ch;
+}
+
+.ctaRow {
+  margin-top: 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.primary {
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.35rem;
+  background: var(--brass);
+  color: var(--ink);
+  font-weight: 700;
+  transition: background 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.primary:hover {
+  background: var(--brass-soft);
+  transform: translateY(-1px);
+}
+
+.pill {
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(242, 232, 213, 0.7);
+  border: 1px solid rgba(242, 232, 213, 0.2);
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+}
+
+.tables {
+  margin-top: 2rem;
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .tables {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.table {
+  text-align: left;
+  display: grid;
+  gap: 0.45rem;
+  padding: 1.35rem 1.2rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(201, 162, 39, 0.22);
+  background: linear-gradient(165deg, var(--felt) 0%, var(--felt-deep) 100%);
+  color: var(--ivory);
+  min-height: 160px;
+  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.table:hover {
+  border-color: var(--brass);
+  transform: translateY(-2px);
+}
+
+.tableTag {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass-soft);
+}
+
+.tableName {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+}
+
+.tableBlurb {
+  color: rgba(242, 232, 213, 0.75);
+  font-size: 0.95rem;
+}

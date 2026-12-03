@@ -1,0 +1,97 @@
+.wheelArea {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.ball {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 3px solid var(--brass);
+  background:
+    conic-gradient(
+      from 0deg,
+      #6b1e2a 0 10deg,
+      #0a0a0b 10deg 20deg,
+      #6b1e2a 20deg 30deg,
+      #0a0a0b 30deg 40deg,
+      #0b3d2e 40deg 50deg,
+      #0a0a0b 50deg 60deg
+    );
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
+}
+
+.spin {
+  animation: spin 0.9s var(--ease);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(720deg);
+  }
+}
+
+.result {
+  margin: 1rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.c_red {
+  color: #ff6b6b;
+}
+.c_black {
+  color: var(--ivory);
+}
+.c_green {
+  color: #5dcea0;
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.quick button {
+  border: 1px solid rgba(201, 162, 39, 0.35);
+  background: var(--smoke);
+  color: var(--ivory);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.65rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.grid button {
+  border: none;
+  border-radius: 4px;
+  padding: 0.45rem 0;
+  font-weight: 700;
+  color: var(--ivory);
+}
+
+.red {
+  background: #8f2a3a;
+}
+.black {
+  background: #141414;
+}
+.green {
+  background: #0b3d2e;
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

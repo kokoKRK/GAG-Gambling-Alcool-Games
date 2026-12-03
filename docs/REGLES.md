@@ -1,0 +1,31 @@
+# Règles maison GAG
+
+## Commun
+
+- **18+** obligatoire
+- Jetons virtuels uniquement
+- **25 jetons perdus ≈ 1 gorgée** (réglable plus tard dans le store)
+- Minimum suggéré pour une soirée : 2 joueurs (poker : 2+)
+
+## Blackjack
+
+- Objectif : battre le croupier sans dépasser 21
+- Actions : tirer, rester, doubler (sur 2 cartes)
+- Blackjack naturel paie **3:2**
+- Croupier tire jusqu’à 16, **reste sur 17** (y compris soft 17)
+- Bust ou perte de mise → gorgées selon jetons perdus
+
+## Roulette
+
+- Roue **européenne** (0–36, un seul zéro)
+- Mises : plein, rouge/noir, pair/impair, manque/passe, douzaines
+- Paiements standards (plein ×36, chance simple ×2, douzaine ×3)
+- Solde de mises perdues → gorgées
+
+## Poker
+
+- Texas Hold’em **simplifié** pour soirée
+- Blinds 10 / 20
+- Rues : préflop → flop → turn → river → showdown
+- Fold / check / call / raise
+- À la fin de la main, la variation de stack se convertit en gorgées si négative

@@ -1,0 +1,170 @@
+import { useMemo, useState } from 'react'
+import {
+  createTable,
+  dealInitial,
+  handValue,
+  placeBets,
+  playerDouble,
+  playerHit,
+  playerStand,
+  resolveDealer,
+  type BlackjackTable as BJ,
+} from '../../games/blackjack'
+import { usePartyStore } from '../../store/partyStore'
+import { CardView } from '../CardView'
+import { PlayerRail } from '../PlayerRail'
+import styles from './TableShared.module.css'
+
+export function BlackjackTable() {
+  const players = usePartyStore((s) => s.players)
+  const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
+  const setActiveGame = usePartyStore((s) => s.setActiveGame)
+  const chipsPerSip = usePartyStore((s) => s.chipsPerSip)
+
+  const [table, setTable] = useState<BJ>(() => createTable(players.map((p) => p.id)))
+  const [betDraft, setBetDraft] = useState<Record<string, number>>(() =>
+    Object.fromEntries(players.map((p) => [p.id, 25])),
+  )
+
+  const activePlayer = players.find((p) => p.id === table.seats[table.activeSeat]?.playerId)
+  const dealerScore = useMemo(() => handValue(table.dealer), [table.dealer])
+
+  function startRound() {
+    let next = createTable(players.map((p) => p.id))
+    next = placeBets(next, betDraft)
+    next = dealInitial(next)
+    setTable(next)
+  }
+
+  function afterSettle(settled: BJ) {
+    for (const r of settled.results) {
+      if (r.delta !== 0) {
+        applyChipDelta(
+          r.playerId,
+          r.delta,
+          r.outcome === 'lose'
+            ? `Blackjack perdu (${r.sips} gorgée${r.sips > 1 ? 's' : ''})`
+            : `Blackjack ${r.outcome}`,
+        )
+      }
+    }
+    setTable(settled)
+  }
+
+  function finishIfDealer(next: BJ) {
+    if (next.phase === 'dealer') afterSettle(resolveDealer(next))
+    else setTable(next)
+  }
+
+  function onHit() {
+    finishIfDealer(playerHit(table))
+  }
+  function onStand() {
+    finishIfDealer(playerStand(table))
+  }
+  function onDouble() {
+    finishIfDealer(playerDouble(table))
+  }
+
+  return (
+    <div className={styles.wrap}>
+      <div className={styles.top}>
+        <button type="button" className={styles.link} onClick={() => setActiveGame('lobby')}>
+          ← Lobby
+        </button>
+        <h1>Blackjack</h1>
+        <p className={styles.hint}>{chipsPerSip} jetons perdus ≈ 1 gorgée</p>
+      </div>
+      <PlayerRail />
+
+      <div className={styles.felt}>
+        <div className={styles.handBlock}>
+          <h2>Croupier {table.phase !== 'betting' && table.phase !== 'playing' ? `(${dealerScore.total})` : ''}</h2>
+          <div className={styles.cards}>
+            {table.dealer.map((c, i) => (
+              <CardView key={`d-${i}`} card={c} hidden={table.phase === 'playing' && i === 1} />
+            ))}
+          </div>
+        </div>
+
+        <p className={styles.message}>{table.message}</p>
+
+        <div className={styles.seats}>
+          {table.seats.map((seat) => {
+            const p = players.find((x) => x.id === seat.playerId)
+            const hv = handValue(seat.hand)
+            return (
+              <div
+                key={seat.playerId}
+                className={`${styles.seat} ${table.seats[table.activeSeat]?.playerId === seat.playerId && table.phase === 'playing' ? styles.active : ''}`}
+              >
+                <strong>{p?.name}</strong>
+                <div className={styles.cards}>
+                  {seat.hand.map((c, i) => (
+                    <CardView key={`${seat.playerId}-${i}`} card={c} small />
+                  ))}
+                </div>
+                {seat.hand.length > 0 && <span>{hv.total}{seat.busted ? ' BUST' : ''}</span>}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {table.phase === 'betting' || table.phase === 'settled' ? (
+        <div className={styles.panel}>
+          {players.map((p) => (
+            <label key={p.id} className={styles.betLabel}>
+              Mise {p.name}
+              <input
+                type="number"
+                min={0}
+                max={p.chips}
+                step={5}
+                value={betDraft[p.id] ?? 0}
+                onChange={(e) =>
+                  setBetDraft((d) => ({ ...d, [p.id]: Number(e.target.value) }))
+                }
+              />
+            </label>
+          ))}
+          <button type="button" className={styles.primary} onClick={startRound}>
+            Distribuer
+          </button>
+        </div>
+      ) : table.phase === 'playing' ? (
+        <div className={styles.panel}>
+          <p>
+            Tour de <strong>{activePlayer?.name}</strong>
+          </p>
+          <div className={styles.actions}>
+            <button type="button" onClick={onHit}>
+              Tirer
+            </button>
+            <button type="button" onClick={onStand}>
+              Rester
+            </button>
+            <button type="button" onClick={onDouble}>
+              Doubler
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {table.phase === 'settled' && table.results.length > 0 && (
+        <ul className={styles.results}>
+          {table.results.map((r) => {
+            const p = players.find((x) => x.id === r.playerId)
+            return (
+              <li key={r.playerId}>
+                {p?.name}: {r.outcome} ({r.delta >= 0 ? '+' : ''}
+                {r.delta}
+                {r.sips ? ` · ${r.sips} gorgée(s)` : ''})
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
