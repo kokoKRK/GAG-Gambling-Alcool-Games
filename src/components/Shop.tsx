@@ -19,6 +19,8 @@ export function Shop() {
   const setActiveSkin = usePartyStore((s) => s.setActiveSkin)
   const placeSideBet = usePartyStore((s) => s.placeSideBet)
   const spendCoins = usePartyStore((s) => s.spendCoins)
+  const buyChipSkin = usePartyStore((s) => s.buyChipSkin)
+  const setChipSkin = usePartyStore((s) => s.setChipSkin)
   const activeBets = usePartyStore((s) => s.activeBets)
   const focusPlayerId = usePartyStore((s) => s.focusPlayerId)
   const syncCloudProfile = usePartyStore((s) => s.syncCloudProfile)
@@ -144,6 +146,50 @@ export function Shop() {
                     className={styles.btn}
                     disabled={busy || !buyer || (skin.price > 0 && buyer.coins < skin.price)}
                     onClick={() => void onBuySkin(skin.id as SkinId, skin.price)}
+                  >
+                    Acheter
+                  </button>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <h2>Skins de jetons</h2>
+        <p className={styles.hint}>Style des jetons sur le tapis (couleurs = valeur casino).</p>
+        <div className={styles.grid}>
+          {(
+            [
+              { id: 'classic' as const, name: 'Classique', price: 0, blurb: 'Jetons casino standards.' },
+              { id: 'brass' as const, name: 'Laiton', price: 150, blurb: 'Liseré laiton sur chaque jeton.' },
+              { id: 'neon' as const, name: 'Néon', price: 280, blurb: 'Halo lumineux afterhours.' },
+            ] as const
+          ).map((item) => {
+            const owned = buyer?.ownedChipSkins?.includes(item.id)
+            const active = buyer?.chipSkin === item.id
+            return (
+              <article key={item.id} className={styles.card}>
+                <h3>{item.name}</h3>
+                <p>{item.blurb}</p>
+                <p className={styles.price}>
+                  {item.price === 0 ? 'Inclus' : `${item.price} ${CURRENCY}`}
+                </p>
+                {owned ? (
+                  <button
+                    type="button"
+                    className={active ? styles.activeBtn : styles.btn}
+                    onClick={() => setChipSkin(buyerId, item.id)}
+                  >
+                    {active ? 'Équipé' : 'Équiper'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    disabled={!buyer || buyer.coins < item.price}
+                    onClick={() => buyChipSkin(buyerId, item.id, item.price)}
                   >
                     Acheter
                   </button>

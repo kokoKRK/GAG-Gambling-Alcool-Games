@@ -4,7 +4,7 @@
 
 - **18+** obligatoire
 - Jetons de table virtuels + monnaie boutique **GAG$** (aucun argent réel)
-- **GAG$ personnels** : chaque joueur / compte démarre à **2026**, reset **minuit** (1×/jour)
+- **GAG$ personnels** : chaque joueur / compte démarre à **500**, reset **minuit** (1×/jour)
 - Affichage : portefeuille individuel (jamais une somme de tous les joueurs)
 - **25 jetons perdus ≈ 1 gorgée** (réglable / presets Soft–Hardcore)
 - Gains de jetons → un peu de GAG$ (1 pour 10 jetons gagnés)

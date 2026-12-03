@@ -1,0 +1,33 @@
+.bar {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(201, 162, 39, 0.35);
+  background: linear-gradient(135deg, rgba(11, 61, 46, 0.85), rgba(26, 10, 15, 0.9));
+  color: var(--ivory);
+}
+
+.bar p {
+  margin: 0 0 0.5rem;
+  font-size: 0.92rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.btn {
+  border: 1px solid rgba(201, 162, 39, 0.45);
+  background: var(--brass-grad);
+  color: var(--ink);
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+
+.btn:hover {
+  filter: brightness(1.05);
+}

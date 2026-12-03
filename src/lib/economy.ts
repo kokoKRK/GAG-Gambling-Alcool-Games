@@ -1,6 +1,6 @@
 /** Économie GAG$ — virtuelle uniquement. Reset quotidien à minuit local. */
 
-export const DAILY_COINS = 2026
+export const DAILY_COINS = 500
 
 export function todayLocalISO(d = new Date()): string {
   const y = d.getFullYear()
@@ -34,7 +34,7 @@ export interface DailyResettableProfile {
 
 /**
  * Helper pur : si le dernier reset est antérieur à aujourd'hui (minuit local),
- * renvoie `{ coins: 2026, last_daily_reset: today }` ; sinon renvoie `null` (rien à changer).
+ * renvoie `{ coins: 500, last_daily_reset: today }` ; sinon renvoie `null` (rien à changer).
  * Ne mute jamais le profil passé en entrée.
  */
 export function ensureDailyReset(

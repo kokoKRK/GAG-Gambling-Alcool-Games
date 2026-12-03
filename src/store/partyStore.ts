@@ -4,7 +4,7 @@ import { applyDailyReset, todayLocalISO } from '../lib/economy'
 import { PLAYER_COLORS } from '../lib/playerColors'
 import type { RoomPlayerInput } from '../lib/roomParty'
 import { CARD_SKINS, STARTING_COINS } from '../shop/catalog'
-import type { SkinId } from '../shop/types'
+import type { ChipSkinId, SkinId } from '../shop/types'
 
 export type GameId = 'lobby' | 'blackjack' | 'roulette' | 'poker' | 'shop'
 
@@ -14,12 +14,15 @@ export interface Player {
   chips: number
   totalSips: number
   color: string
-  /** Monnaie boutique virtuelle */
+  /** Monnaie boutique virtuelle / mises */
   coins: number
-  /** Gorgées achetées à redistribuer */
+  /** Gorgées à redistribuer (ex. blackjack naturel) */
   sipBank: number
   ownedSkins: SkinId[]
   activeSkin: SkinId
+  /** Style de jeton casino */
+  chipSkin: ChipSkinId
+  ownedChipSkins: ChipSkinId[]
   /** Date ISO locale YYYY-MM-DD du dernier reset GAG$ */
   lastDailyReset: string
 }
@@ -92,6 +95,10 @@ interface PartyState {
     },
   ) => void
   giftSip: (fromId: string, toId: string, sips?: number) => boolean
+  /** Crédite des gorgées à redistribuer (ex. blackjack naturel). */
+  grantSipBank: (playerId: string, sips: number, reason?: string) => void
+  setChipSkin: (playerId: string, skin: ChipSkinId) => void
+  buyChipSkin: (playerId: string, skin: ChipSkinId, price: number) => boolean
   placeSideBet: (playerId: string, offerId: string, stake: number, payout: number) => boolean
   resolveSideBets: (predicate: (bet: ActiveSideBet) => boolean, won: boolean) => void
   clearSideBets: (offerId?: string) => void
@@ -130,6 +137,12 @@ function migratePlayer(p: Partial<Player> & { id: string; name: string }): Playe
     sipBank: clampInt(p.sipBank, 0, 10_000, 0),
     ownedSkins: ownedSkins as Player['ownedSkins'],
     activeSkin: active as Player['activeSkin'],
+    chipSkin: (['classic', 'brass', 'neon'].includes(p.chipSkin as string)
+      ? p.chipSkin
+      : 'classic') as ChipSkinId,
+    ownedChipSkins: Array.isArray(p.ownedChipSkins)
+      ? (p.ownedChipSkins.filter((id) => ['classic', 'brass', 'neon'].includes(id)) as ChipSkinId[])
+      : (['classic'] as ChipSkinId[]),
     lastDailyReset:
       typeof p.lastDailyReset === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.lastDailyReset)
         ? p.lastDailyReset
@@ -247,6 +260,8 @@ export const usePartyStore = create<PartyState>()(
           sipBank: 0,
           ownedSkins: ['felt-classic'],
           activeSkin: 'felt-classic',
+          chipSkin: 'classic',
+          ownedChipSkins: ['classic'],
           lastDailyReset: todayLocalISO(),
         })
         set({
@@ -443,6 +458,43 @@ export const usePartyStore = create<PartyState>()(
             },
             ...get().sipHistory,
           ].slice(0, 40),
+        })
+        return true
+      },
+
+      grantSipBank: (playerId, sips, reason = 'Gorgées à distribuer') => {
+        if (!Number.isFinite(sips) || sips <= 0) return
+        const n = Math.floor(sips)
+        set({
+          players: get().players.map((p) =>
+            p.id === playerId ? { ...p, sipBank: p.sipBank + n } : p,
+          ),
+          sipHistory: [
+            { id: uid(), at: Date.now(), playerId, sips: n, reason },
+            ...get().sipHistory,
+          ].slice(0, 40),
+        })
+      },
+
+      setChipSkin: (playerId, skin) => {
+        set({
+          players: get().players.map((p) =>
+            p.id === playerId && p.ownedChipSkins.includes(skin) ? { ...p, chipSkin: skin } : p,
+          ),
+        })
+      },
+
+      buyChipSkin: (playerId, skin, price) => {
+        if (!Number.isFinite(price) || price < 0) return false
+        const p = get().players.find((x) => x.id === playerId)
+        if (!p || p.ownedChipSkins.includes(skin)) return false
+        if (price > 0 && !get().spendCoins(playerId, price)) return false
+        set({
+          players: get().players.map((x) =>
+            x.id === playerId
+              ? { ...x, ownedChipSkins: [...x.ownedChipSkins, skin], chipSkin: skin }
+              : x,
+          ),
         })
         return true
       },

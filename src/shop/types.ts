@@ -20,6 +20,9 @@ export interface CurrencyWallet {
   readonly lifetimeSpent: number
 }
 
+/** Style cosmétique des jetons casino. */
+export type ChipSkinId = 'classic' | 'brass' | 'neon'
+
 /** Identifiants des skins (`smoke-teal` = alias historique de `smoke-neon`). */
 export type SkinId =
   | 'felt-classic'

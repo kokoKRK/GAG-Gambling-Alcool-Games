@@ -15,6 +15,8 @@ describe('buildPartyReport', () => {
           sipBank: 0,
           ownedSkins: ['felt-classic'],
           activeSkin: 'felt-classic',
+          chipSkin: 'classic',
+          ownedChipSkins: ['classic'],
           lastDailyReset: '2026-12-03',
         },
       ],

@@ -12,7 +12,9 @@ import {
 } from '../../games/poker'
 import { usePartyStore } from '../../store/partyStore'
 import { CardView } from '../CardView'
+import { ChipStack } from '../CasinoChip'
 import { PlayerRail } from '../PlayerRail'
+import { SipGiftBar } from '../SipGiftBar'
 import { TurnBanner } from '../TurnBanner'
 import { playDeal } from '../../lib/sound'
 import { useMatchSync } from '../../lib/useMatchSync'
@@ -190,6 +192,7 @@ export function PokerTable() {
         <p className={styles.hint}>Blinds 10/20 · pots annexes · 18+</p>
       </div>
       <PlayerRail />
+      <SipGiftBar />
       {table && table.phase !== 'waiting' && table.phase !== 'settled' && table.phase !== 'showdown' && (
         <TurnBanner name={acting?.name} />
       )}
@@ -247,6 +250,15 @@ export function PokerTable() {
                 <span>
                   Mise {seat.bet} GAG$ · Solde {seat.chips} GAG$
                 </span>
+                {seat.bet > 0 && (
+                  <ChipStack
+                    amount={seat.bet}
+                    playerName={p?.name ?? 'Joueur'}
+                    playerInitial={(p?.name ?? '?').slice(0, 1).toUpperCase()}
+                    skin={p?.chipSkin ?? 'classic'}
+                    size="sm"
+                  />
+                )}
               </div>
             )
           })}

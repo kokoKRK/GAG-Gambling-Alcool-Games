@@ -17,6 +17,8 @@ import { useMatchStore, type MatchPhase } from '../../store/matchStore'
 import { useRoomStore } from '../../store/roomStore'
 import { playDeal, playWin } from '../../lib/sound'
 import { TurnBanner } from '../TurnBanner'
+import { CasinoChip, ChipStack, CHIP_VALUE_COLORS } from '../CasinoChip'
+import { SipGiftBar } from '../SipGiftBar'
 import styles from './TableShared.module.css'
 import local from './RouletteTable.module.css'
 
@@ -103,7 +105,6 @@ function describeBet(kind: BetKind, value?: number): string {
   }
 }
 
-const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n))
 const initialOf = (p: Player) => (p.name.trim().charAt(0) || '?').toUpperCase()
 const pcStyle = (color: string) => ({ '--pc': color }) as CSSProperties
 
@@ -148,6 +149,7 @@ export function RouletteTable() {
 
   const [actorId, setActorId] = useState(players[0]?.id ?? '')
   const [amount, setAmount] = useState<number>(25)
+  // en ligne : on mise toujours avec son propre compte
   const [bets, setBets] = useState<RouletteBet[]>([])
   const [result, setResult] = useState<{ number: number; color: RouletteColor } | null>(null)
   const [history, setHistory] = useState<number[]>([])
@@ -164,10 +166,12 @@ export function RouletteTable() {
   const dropTimer = useRef<number | undefined>(undefined)
   const spinId = useRef<string | null>(null)
 
-  const actor = players.find((p) => p.id === actorId) ?? players[0]
+  const onlineRoulette = Boolean(room && matchGame === 'roulette')
+  const selfId = user?.id ?? null
+  const actor =
+    players.find((p) => p.id === (onlineRoulette && selfId ? selfId : actorId)) ?? players[0]
   const effectiveActorId = actor?.id ?? ''
   const isHost = Boolean(room && user && room.host_id === user.id)
-  const onlineRoulette = Boolean(room && matchGame === 'roulette')
 
   useEffect(() => {
     if (!room) {
@@ -383,16 +387,14 @@ export function RouletteTable() {
         {here.length > 0 && (
           <span className={local.stack} aria-hidden>
             {here.map(({ player, amount: a }) => (
-              <span
+              <ChipStack
                 key={player.id}
-                className={local.chipMark}
-                style={pcStyle(player.color)}
-                data-level={a >= 100 ? 3 : a >= 25 ? 2 : 1}
-                title={`${player.name} : ${a} ${CURRENCY}`}
-              >
-                <b>{initialOf(player)}</b>
-                <i>{compact(a)}</i>
-              </span>
+                amount={a}
+                playerName={player.name}
+                playerInitial={initialOf(player)}
+                skin={player.chipSkin ?? 'classic'}
+                size="sm"
+              />
             ))}
           </span>
         )}
@@ -504,8 +506,9 @@ export function RouletteTable() {
           <h1 id="roulette-title" className={local.title}>
             ROULETTE
           </h1>
-          <p className={local.subtitle}>Table européenne · un seul zéro</p>
+          <p className={local.subtitle}>Table européenne · un seul zéro · jetons colorés par valeur</p>
         </header>
+        <SipGiftBar />
 
         {/* ---- Roue + bille + commandes ---- */}
         <div className={local.stage}>
@@ -613,19 +616,27 @@ export function RouletteTable() {
             </ol>
 
             <div className={local.tray} role="group" aria-label="Montant de la mise">
-              {DENOMS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`${local.denom} ${amount === d ? local.denomOn : ''}`}
-                  style={pcStyle(actor?.color ?? '#c9a227')}
-                  onClick={() => setAmount(d)}
-                  aria-pressed={amount === d}
-                  aria-label={`Mise de ${d} ${CURRENCY}`}
-                >
-                  <span>{d}</span>
-                </button>
-              ))}
+              {DENOMS.map((d) => {
+                const palette = CHIP_VALUE_COLORS[d] ?? CHIP_VALUE_COLORS[25]
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`${local.denom} ${amount === d ? local.denomOn : ''}`}
+                    style={
+                      {
+                        '--pc': palette.face,
+                        borderColor: palette.rim,
+                      } as CSSProperties
+                    }
+                    onClick={() => setAmount(d)}
+                    aria-pressed={amount === d}
+                    aria-label={`Jeton ${d} ${CURRENCY}`}
+                  >
+                    <CasinoChip value={d} skin={actor?.chipSkin ?? 'classic'} size="md" />
+                  </button>
+                )
+              })}
             </div>
 
             <div className={local.actions}>
@@ -680,9 +691,11 @@ export function RouletteTable() {
                     type="button"
                     className={`${local.seat} ${selected ? local.seatOn : ''}`}
                     style={pcStyle(p.color)}
-                    onClick={() => setActorId(p.id)}
+                    onClick={() => {
+                      if (!onlineRoulette) setActorId(p.id)
+                    }}
                     aria-pressed={selected}
-                    disabled={spinning}
+                    disabled={spinning || (onlineRoulette && p.id !== selfId)}
                   >
                     <span className={local.avatar} aria-hidden>
                       <b>{initialOf(p)}</b>

@@ -126,19 +126,11 @@
   white-space: nowrap;
 }
 
-.wallet select {
-  border: none;
-  background: transparent;
+.walletBal {
   color: var(--ivory);
-  font-weight: 600;
-  font-size: 0.78rem;
-  max-width: 11rem;
-  cursor: pointer;
-}
-
-.wallet select option {
-  background: var(--smoke);
-  color: var(--ivory);
+  font-weight: 700;
+  padding-right: 0.45rem;
+  white-space: nowrap;
 }
 
 .walletMuted {

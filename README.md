@@ -19,7 +19,7 @@ npm run dev
 
 ## Économie GAG$
 
-- Solde **personnel** par joueur / compte : **2026 GAG$**
+- Solde **personnel** par joueur / compte : **500 GAG$**
 - Reset **1× / jour à minuit** (heure locale)
 - Boutique : skins, gorgées à offrir, paris, boosts
 - La barre du haut montre le portefeuille du joueur sélectionné (pas un total)

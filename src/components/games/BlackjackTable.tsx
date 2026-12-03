@@ -13,7 +13,9 @@ import {
 import { usePartyStore } from '../../store/partyStore'
 import { CardView } from '../CardView'
 import { PlayerRail } from '../PlayerRail'
+import { SipGiftBar } from '../SipGiftBar'
 import { TurnBanner } from '../TurnBanner'
+import { ChipStack } from '../CasinoChip'
 import { playDeal, playWin } from '../../lib/sound'
 import { useMatchSync } from '../../lib/useMatchSync'
 import { blackjackMatchPhase, parseBlackjackSync } from '../../lib/matchSync'
@@ -22,6 +24,7 @@ import styles from './TableShared.module.css'
 export function BlackjackTable() {
   const players = usePartyStore((s) => s.players)
   const applyChipDelta = usePartyStore((s) => s.applyChipDelta)
+  const grantSipBank = usePartyStore((s) => s.grantSipBank)
   const setScreen = usePartyStore((s) => s.setScreen)
   const setTurnPlayer = usePartyStore((s) => s.setTurnPlayer)
   const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
@@ -122,7 +125,11 @@ export function BlackjackTable() {
     settledKey.current = key
     let natural = false
     for (const r of table.results) {
-      if (r.outcome === 'blackjack') natural = true
+      if (r.outcome === 'blackjack') {
+        natural = true
+        // Blackjack naturel → gorgées à distribuer aux autres
+        grantSipBank(r.playerId, 2, 'Blackjack naturel — gorgées à offrir')
+      }
       if (r.delta !== 0) {
         applyChipDelta(
           r.playerId,
@@ -133,7 +140,7 @@ export function BlackjackTable() {
       if (r.delta > 0) playWin()
     }
     resolveSideBets((b) => b.offerId === 'bet-blackjack', natural)
-  }, [table, applyChipDelta, resolveSideBets])
+  }, [table, applyChipDelta, grantSipBank, resolveSideBets])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -157,6 +164,7 @@ export function BlackjackTable() {
         <p className={styles.hint}>Mises et gains en GAG$</p>
       </div>
       <PlayerRail />
+      <SipGiftBar />
       {table.phase === 'playing' && <TurnBanner name={activePlayer?.name} />}
 
       <div className={styles.felt}>
@@ -207,6 +215,15 @@ export function BlackjackTable() {
                     {hv.total}
                     {seat.busted ? ' BUST' : ''}
                   </span>
+                )}
+                {seat.bet > 0 && (
+                  <ChipStack
+                    amount={seat.bet}
+                    playerName={p?.name ?? 'Joueur'}
+                    playerInitial={(p?.name ?? '?').slice(0, 1).toUpperCase()}
+                    skin={p?.chipSkin ?? 'classic'}
+                    size="sm"
+                  />
                 )}
               </div>
             )

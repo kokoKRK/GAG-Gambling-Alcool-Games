@@ -27,9 +27,6 @@ export default function App() {
   const profile = useAuthStore((s) => s.profile)
   const hydrateAuth = useAuthStore((s) => s.hydrate)
 
-  const focus =
-    players.find((p) => p.id === focusPlayerId) ?? players[0] ?? null
-
   useEffect(() => {
     ensureDailyResets()
     void hydrateAuth()
@@ -64,6 +61,8 @@ export default function App() {
               ? profile.owned_skins
               : ['felt-classic']) as import('./shop/types').SkinId[],
             activeSkin: (profile.active_skin || 'felt-classic') as import('./shop/types').SkinId,
+            chipSkin: 'classic',
+            ownedChipSkins: ['classic'],
             lastDailyReset: profile.last_daily_reset,
           },
         ],
@@ -115,23 +114,18 @@ export default function App() {
             GAG
           </button>
           <span className={styles.tag}>18+</span>
-          {focus ? (
-            <label className={styles.wallet}>
-              <span className={styles.walletName}>{focus.name}</span>
-              <select
-                aria-label="Joueur portefeuille"
-                value={focus.id}
-                onChange={(e) => setFocusPlayer(e.target.value)}
-              >
-                {players.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — {p.coins} {CURRENCY}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {session && profile ? (
+            <span className={styles.wallet} title="Ton solde personnel">
+              <span className={styles.walletName}>{profile.display_name}</span>
+              <span className={styles.walletBal}>
+                {(players.find((p) => p.id === profile.id)?.coins ?? profile.coins).toLocaleString(
+                  'fr-FR',
+                )}{' '}
+                {CURRENCY}
+              </span>
+            </span>
           ) : (
-            <span className={styles.walletMuted}>Aucun joueur</span>
+            <span className={styles.walletMuted}>Connecte-toi</span>
           )}
           <nav className={styles.nav} aria-label="Principal">
             <MuteToggle />
@@ -168,4 +162,4 @@ export default function App() {
   )
 }
 
-const DAILY_HINT = '2026 / jour · reset minuit'
+const DAILY_HINT = '500 / jour · reset minuit'
