@@ -55,17 +55,20 @@ export function CasinoChip({
     CHIP_DENOMS.find((d) => d <= value) ??
     (value > 0 ? CHIP_DENOMS[CHIP_DENOMS.length - 1] : 5)
   const palette = CHIP_VALUE_COLORS[nearest] ?? CHIP_VALUE_COLORS[5]
-  return (
-    <span
-      className={`${styles.chip} ${styles[size]} ${styles[skin]}`}
-      style={
-        {
-          ...style,
+  // Les skins brass/neon imposent leur palette via CSS — ne pas écraser en inline.
+  const colorVars =
+    skin === 'classic' || !skin
+      ? ({
           '--chip-face': palette.face,
           '--chip-rim': palette.rim,
           '--chip-ink': palette.ink,
-        } as CSSProperties
-      }
+        } as CSSProperties)
+      : undefined
+  return (
+    <span
+      className={`${styles.chip} ${styles[size]} ${styles[skin] ?? ''}`}
+      data-skin={skin}
+      style={{ ...style, ...colorVars }}
       title={title ?? `${value}`}
       aria-hidden={!title}
     >

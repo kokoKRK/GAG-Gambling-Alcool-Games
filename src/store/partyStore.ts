@@ -486,21 +486,35 @@ export const usePartyStore = create<PartyState>()(
 
       setChipSkin: (playerId, skin) => {
         set({
-          players: get().players.map((p) =>
-            p.id === playerId && p.ownedChipSkins.includes(skin) ? { ...p, chipSkin: skin } : p,
-          ),
+          players: get().players.map((p) => {
+            if (p.id !== playerId) return p
+            const owned = p.ownedChipSkins?.includes(skin) || skin === 'classic'
+            if (!owned) return p
+            const ownedChipSkins = p.ownedChipSkins?.includes(skin)
+              ? p.ownedChipSkins
+              : [...(p.ownedChipSkins ?? ['classic']), skin]
+            return { ...p, chipSkin: skin, ownedChipSkins }
+          }),
         })
       },
 
       buyChipSkin: (playerId, skin, price) => {
         if (!Number.isFinite(price) || price < 0) return false
         const p = get().players.find((x) => x.id === playerId)
-        if (!p || p.ownedChipSkins.includes(skin)) return false
+        if (!p) return false
+        if (p.ownedChipSkins?.includes(skin)) {
+          get().setChipSkin(playerId, skin)
+          return true
+        }
         if (price > 0 && !get().spendCoins(playerId, price)) return false
         set({
           players: get().players.map((x) =>
             x.id === playerId
-              ? { ...x, ownedChipSkins: [...x.ownedChipSkins, skin], chipSkin: skin }
+              ? {
+                  ...x,
+                  ownedChipSkins: [...new Set([...(x.ownedChipSkins ?? ['classic']), skin])],
+                  chipSkin: skin,
+                }
               : x,
           ),
         })

@@ -1,13 +1,526 @@
-.tableTop {
+/* ==========================================================================
+   Blackjack — table de casino semi-ovale (tapis vert, rail laiton)
+   Même DA que la roulette : feutre #0B3D2E · laiton · bordeaux (oxblood)
+   ========================================================================== */
+
+.table {
+  position: relative;
+  margin-top: 0.75rem;
+  padding: clamp(0.9rem, 2.4vw, 1.6rem);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 30%, rgba(224, 197, 106, 0.08), transparent 70%),
+    radial-gradient(ellipse at 50% 120%, rgba(0, 0, 0, 0.5), transparent 60%),
+    linear-gradient(165deg, #10261e 0%, #0a1a14 55%, #060e0b 100%);
+  border: 9px solid #3a0f16;
+  box-shadow:
+    0 0 0 2px var(--brass),
+    0 0 0 3px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(201, 162, 39, 0.35),
+    inset 0 0 70px rgba(0, 0, 0, 0.55),
+    0 28px 70px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* lumière de salle qui balaie lentement la table */
+.table::before {
+  content: '';
+  position: absolute;
+  inset: -20% -40%;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 40%,
+    rgba(255, 224, 150, 0.07) 47%,
+    rgba(255, 224, 150, 0.14) 50%,
+    rgba(255, 224, 150, 0.07) 53%,
+    transparent 60%
+  );
+  animation: lightSweep 11s ease-in-out infinite;
+}
+
+/* grain de feutre */
+.table::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.1;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.table > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes lightSweep {
+  0%,
+  8% {
+    transform: translateX(-45%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    transform: translateX(45%);
+    opacity: 0;
+  }
+}
+
+/* ---------- Titre (même style que ROULETTE) ---------- */
+
+.head {
+  text-align: center;
+  margin-bottom: 1rem;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 5vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: 0.38em;
+  padding-left: 0.38em;
+  color: var(--brass-soft);
+  text-shadow:
+    0 1px 0 #5a4610,
+    0 2px 0 #3a2c08,
+    0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.subtitle {
+  margin: 0.2rem 0 0;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(242, 232, 213, 0.7);
+}
+
+.subtitle::before,
+.subtitle::after {
+  content: '';
+  height: 1px;
+  width: clamp(24px, 10vw, 90px);
+  background: linear-gradient(90deg, transparent, var(--brass));
+}
+
+.subtitle::after {
+  transform: scaleX(-1);
+}
+
+/* ---------- Tapis semi-ovale ---------- */
+
+.oval {
+  position: relative;
+  margin: 1rem auto 0;
+  padding: 10px;
+  border-radius: 40px 40px 50% 50% / 40px 40px 260px 260px;
+  /* rail de laiton + cuir bordeaux */
+  background:
+    linear-gradient(145deg, #f0d98a 0%, var(--brass) 28%, #6d5416 52%, var(--brass) 75%, #e3c565 100%);
+  box-shadow:
+    0 0 0 6px #3a0f16,
+    0 0 0 8px rgba(0, 0, 0, 0.55),
+    0 22px 50px rgba(0, 0, 0, 0.6);
+}
+
+.ovalInner {
+  position: relative;
+  padding: clamp(0.9rem, 2.4vw, 1.5rem) clamp(0.7rem, 2vw, 1.5rem) clamp(1.4rem, 3vw, 2.2rem);
+  border-radius: 32px 32px 50% 50% / 32px 32px 250px 250px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 22%, rgba(255, 244, 200, 0.14), transparent 70%),
+    radial-gradient(ellipse 90% 70% at 50% 100%, rgba(0, 0, 0, 0.4), transparent 70%),
+    linear-gradient(170deg, #0f5240 0%, #0b3d2e 45%, #072a20 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, 0.45),
+    inset 0 0 60px rgba(0, 0, 0, 0.5);
+}
+
+/* grain + respiration lumineuse du feutre */
+.ovalInner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 50% 40% at 50% 30%, rgba(255, 236, 170, 0.1), transparent 70%);
+  animation: feltBreath 7s ease-in-out infinite alternate;
+}
+
+.ovalInner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.12;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.ovalInner > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes feltBreath {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* texte imprimé sur le feutre */
+.arcText {
+  text-align: center;
+  margin-bottom: 0.6rem;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(227, 197, 101, 0.55);
+}
+
+/* ---------- Croupier + sabot ---------- */
+
+.tableTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
   gap: 1rem;
 }
 
+.tableTopSide {
+  min-height: 1px;
+}
+
 .dealerArea {
-  flex: 1;
+  grid-column: 2;
   min-width: 0;
+  text-align: center;
+}
+
+.dealerTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--brass-soft);
+}
+
+.score {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  background: rgba(10, 10, 11, 0.55);
+  border: 1px solid rgba(201, 162, 39, 0.55);
+  color: var(--ivory);
+}
+
+.dealerCards,
+.playerCards {
+  justify-content: center;
+  min-height: 60px;
+}
+
+.dealerCards {
+  min-height: 92px;
+}
+
+.emptySlot {
+  align-self: center;
+  width: 62px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px dashed rgba(227, 197, 101, 0.3);
+  color: rgba(227, 197, 101, 0.3);
+}
+
+.shoeWrap {
+  grid-column: 3;
+  justify-self: end;
+  padding: 0.4rem 0.5rem 0.2rem;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.1));
+  border: 1px solid rgba(201, 162, 39, 0.35);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Message ---------- */
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  margin: 0.9rem 0 0.4rem;
+  text-align: center;
+  color: var(--brass-soft);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.phase {
+  font-size: 0.68rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(242, 232, 213, 0.55);
+}
+
+/* ---------- Sièges sur l'arc ---------- */
+
+.seats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(0.5rem, 1.6vw, 1.1rem);
+  padding-bottom: 34px; /* place pour l'arc */
+}
+
+.seat {
+  --seat-y: 0px;
+  --seat-rot: 0deg;
+  position: relative;
+  flex: 1 1 150px;
+  max-width: 230px;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.4rem 0.4rem;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  transform: translateY(var(--seat-y)) rotate(var(--seat-rot));
+  transition:
+    border-color 0.25s,
+    background 0.25s;
+}
+
+.seatActive {
+  border-color: var(--brass);
+  background: radial-gradient(ellipse at 50% 100%, rgba(224, 197, 106, 0.16), transparent 70%);
+  animation: seatGlow 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes seatGlow {
+  from {
+    box-shadow:
+      0 0 0 1px rgba(201, 162, 39, 0.35),
+      0 0 12px rgba(201, 162, 39, 0.12);
+  }
+  to {
+    box-shadow:
+      0 0 0 2px rgba(201, 162, 39, 0.55),
+      0 0 28px rgba(201, 162, 39, 0.3);
+  }
+}
+
+.nameplate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 110px;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4a1017, #2a080d);
+  border: 1px solid var(--brass);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+.nameplate strong {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--ivory);
+  letter-spacing: 0.05em;
+}
+
+.coins {
+  font-size: 0.7rem;
+  color: var(--brass-soft);
+}
+
+.betSpot {
+  display: grid;
+  place-items: center;
+  min-width: 64px;
+  min-height: 64px;
+  margin: 0.35rem auto 0;
+  padding: 4px;
+  border-radius: 50%;
+  border: 2px solid rgba(227, 197, 101, 0.5);
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.35);
+}
+
+.betEmpty {
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(227, 197, 101, 0.5);
+}
+
+/* ---------- Console d'actions ---------- */
+
+.console {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem auto 0;
+  padding: 1rem 1.25rem;
+  max-width: 720px;
+  text-align: center;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(20, 8, 10, 0.78), rgba(10, 10, 11, 0.82));
+  border: 1px solid rgba(201, 162, 39, 0.45);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.turn {
+  margin: 0;
+}
+
+.turn strong {
+  font-family: var(--font-display);
+  color: var(--brass-soft);
+}
+
+.bets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.betLabel {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: rgba(242, 232, 213, 0.85);
+}
+
+.betLabel input {
+  width: 6.5rem;
+  text-align: center;
+  border: 1px solid rgba(201, 162, 39, 0.45);
+  background: var(--ink);
+  color: var(--ivory);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.actions button {
+  border-radius: 999px;
+  padding: 0.65rem 1.15rem;
+  font-weight: 700;
+  color: var(--ivory);
+  background: linear-gradient(180deg, #4a1017, #2a080d);
+  border: 1px solid var(--brass);
+  box-shadow: 0 3px 0 #1a0508;
+  transition:
+    transform 0.12s,
+    filter 0.12s;
+}
+
+.actions button:hover:not(:disabled) {
+  filter: brightness(1.2);
+  transform: translateY(-1px);
+}
+
+.actions button:disabled {
+  opacity: 0.4;
+}
+
+.deal {
+  border: none;
+  border-radius: 999px;
+  padding: 0.75rem 2.2rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: linear-gradient(180deg, #f0d98a, var(--brass) 55%, #8a6c1c);
+  box-shadow:
+    0 3px 0 #5a4610,
+    0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.deal:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.deal:disabled {
+  opacity: 0.45;
+}
+
+.consoleHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.results {
+  margin: 1rem auto 0;
+  padding: 0.5rem 1rem;
+  max-width: 720px;
+  list-style: none;
+  color: rgba(242, 232, 213, 0.9);
+  border-radius: 14px;
+  background: rgba(10, 10, 11, 0.55);
+  border: 1px solid rgba(201, 162, 39, 0.3);
+}
+
+.results li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(242, 232, 213, 0.08);
+}
+
+.results li:last-child {
+  border-bottom: none;
+}
+
+.results li[data-outcome='win'],
+.results li[data-outcome='blackjack'] {
+  color: var(--brass-soft);
+  font-weight: 600;
+}
+
+.results li[data-outcome='lose'] {
+  color: rgba(242, 200, 190, 0.8);
 }
 
 /* --- Sabot --------------------------------------------------------------- */
@@ -17,7 +530,6 @@
   flex: none;
   width: 92px;
   height: 118px;
-  margin-right: 0.25rem;
 }
 
 .shoeStack {
@@ -122,24 +634,18 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dealt {
-    animation: none;
-  }
-  .shoeStack {
-    animation: none;
-  }
-}
-
 /* --- Mains / split ------------------------------------------------------- */
 
 .hands {
   display: grid;
+  justify-items: center;
   gap: 0.5rem;
-  margin-top: 0.4rem;
+  margin-top: 0.2rem;
 }
 
 .hand {
+  display: grid;
+  justify-items: center;
   padding: 0.35rem;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
@@ -147,23 +653,41 @@
 
 .handActive {
   border-color: rgba(201, 162, 39, 0.55);
-  background: rgba(201, 162, 39, 0.07);
+  background: rgba(201, 162, 39, 0.1);
 }
 
 .handMeta {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.3rem;
   font-size: 0.85rem;
 }
 
+.total {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  font-weight: 700;
+  background: rgba(10, 10, 11, 0.55);
+  border: 1px solid rgba(201, 162, 39, 0.4);
+}
+
+.bust {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  font-weight: 800;
+  color: #ffd9d0;
+  background: rgba(120, 20, 25, 0.75);
+  border: 1px solid rgba(255, 140, 120, 0.5);
+}
+
 .handLabel {
-  color: var(--muted);
-  font-size: 0.75rem;
+  color: rgba(242, 232, 213, 0.7);
+  font-size: 0.72rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
 }
 
 .tag {
@@ -185,4 +709,45 @@
   margin: 0;
   color: var(--brass-soft, #e3c565);
   font-size: 0.82rem;
+}
+
+/* --- Responsive ---------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .tableTop {
+    grid-template-columns: 1fr auto;
+  }
+  .tableTopSide {
+    display: none;
+  }
+  .dealerArea {
+    grid-column: 1;
+  }
+  .shoeWrap {
+    grid-column: 2;
+  }
+  .seat {
+    transform: none;
+    flex-basis: 140px;
+  }
+  .seats {
+    padding-bottom: 8px;
+  }
+  .ovalInner,
+  .oval {
+    border-radius: 28px 28px 40px 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dealt,
+  .shoeStack,
+  .seatActive,
+  .table::before,
+  .ovalInner::before {
+    animation: none;
+  }
+  .table::before {
+    opacity: 0;
+  }
 }
