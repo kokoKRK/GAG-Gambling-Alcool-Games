@@ -31,5 +31,7 @@ dist-ssr
 
 # Local / agent noise
 .kilo
-.cursor
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
 agent-tools

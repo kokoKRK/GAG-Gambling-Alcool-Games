@@ -1,0 +1,25 @@
+---
+description: Conventions GAG — prompts agent, FR, produit casino soirée
+alwaysApply: true
+---
+
+# Agent GAG — prompts & produit
+
+## Communication
+- Réponds **toujours en français**.
+- Sois direct et court ; pas de récap inutiles ni de « je vais… ».
+- Après une feature shippable : commit + **push auto** (voir règle auto-push).
+
+## Produit
+- GAG = soirée casino + alcool, **18+**, **aucun argent réel**, monnaie **GAG$**.
+- Deux modes : salon **online** (Supabase, 1 compte / appareil) et **Mode TV** (`?tv=1`, 1 écran, télécommande D-pad, sièges canapé).
+- Ne réintroduis pas le vieux lobby local hors Mode TV ; online reste le flux multi-appareils.
+
+## Qualité avant push
+- `npm test` + `npm run build` sur changements non triviaux.
+- Pas de secrets / tokens dans le repo.
+- Migrations Supabase : rappeler l’appli manuelle SQL Editor si besoin (pas de token CLI).
+
+## Itération sur les prompts
+- Si l’utilisateur corrige un comportement récurrent (push, langue, TV, économie…), **mets à jour** `.cursor/rules/` dans le même commit plutôt que de seulement s’excuser.
+- Une règle = un sujet ; garde-les courtes et actionnables.

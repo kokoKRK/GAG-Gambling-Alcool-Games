@@ -1,0 +1,15 @@
+---
+description: Commit puis push automatique sur GitHub (main / Pages)
+alwaysApply: true
+---
+
+# Push GitHub automatique
+
+Quand tu crées un commit dans ce dépôt :
+
+1. Enchaîne **immédiatement** `git push origin HEAD` (ou la branche courante) après un commit réussi.
+2. Ne demande pas confirmation pour le push — c’est le workflow du projet (GitHub Pages).
+3. Si le push échoue (auth / réseau), signale l’erreur et l’URL attendue ; ne laisse pas le commit local « orphelin » sans le dire.
+4. Ne force-push jamais sur `main` sauf demande explicite.
+5. Après push, rappelle brièvement le lien Pages si pertinent :  
+   `https://kokokrk.github.io/GAG-Gambling-Alcool-Games/` (+ `?tv=1` pour le mode TV).
