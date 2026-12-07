@@ -4,6 +4,7 @@ import { MuteToggle } from './components/MuteToggle'
 import { SipToast } from './components/SipToast'
 import { TvOnlyGate } from './components/TvOnlyGate'
 import { TvParty } from './components/TvParty'
+import { TvSoftRemote } from './components/TvSoftRemote'
 import { BlackjackTable } from './components/games/BlackjackTable'
 import { PokerTable } from './components/games/PokerTable'
 import { RouletteTable } from './components/games/RouletteTable'
@@ -59,6 +60,7 @@ export default function App() {
     return (
       <div className={styles.casinoRoot}>
         <AgeGate />
+        <TvSoftRemote />
         <footer className={styles.footer}>GAG · 18+ · jeu de société · pas d&apos;argent réel</footer>
       </div>
     )
@@ -100,6 +102,7 @@ export default function App() {
         </main>
       </div>
       <SipToast />
+      {allowed && <TvSoftRemote />}
       {!immersiveTable && (
         <footer className={styles.footer}>
           GAG TV — passe la télécommande à chaque tour · 18+ · aucun argent réel

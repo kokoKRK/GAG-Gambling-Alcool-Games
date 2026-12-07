@@ -6,7 +6,18 @@ html.tv-mode body {
   max-height: 100dvh;
   overflow: hidden !important;
   overscroll-behavior: none;
-  cursor: none;
+}
+
+/* Souris OK sur émulateur ; vraie TV sans curseur si coarse pointer */
+@media (hover: none) and (pointer: coarse) {
+  html.tv-mode body {
+    cursor: none;
+  }
+}
+
+html.tv-mode [data-tv-soft-root],
+html.tv-mode [data-tv-soft-root] * {
+  cursor: pointer !important;
 }
 
 html.tv-mode {
