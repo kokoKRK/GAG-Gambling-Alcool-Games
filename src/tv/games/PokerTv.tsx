@@ -26,6 +26,7 @@ export function PokerTv() {
   const players = useSeated()
   const maxBet = usePartyStore((s) => s.settings.maxBet)
   const applyRound = usePartyStore((s) => s.applyRound)
+  const endRound = usePartyStore((s) => s.endRound)
   const go = usePartyStore((s) => s.go)
   const [table, setTable] = useState<PokerTable | null>(null)
   const [result, setResult] = useState<HandResult | null>(null)
@@ -51,6 +52,7 @@ export function PokerTv() {
 
   function newHand() {
     if (online.length < 2) return
+    endRound()
     let t = createPokerTable({
       players: online.map((p) => ({ id: p.id, name: p.name, chips: stack })),
       smallBlind: 1,
@@ -84,12 +86,18 @@ export function PokerTv() {
   const views: Record<string, PhoneView> = {}
   for (const p of players) {
     const seat = table?.players.find((x) => x.id === p.id)
-    const extra: PhoneButton[] = p.id === host && !inHand ? [{ id: 'lobby', label: '↩ Salon' }] : []
+    // Le chef de table pilote la partie depuis son téléphone.
+    const isHost = p.id === host
+    const extra: PhoneButton[] = []
+    if (isHost && inHand && current && current.id !== p.id) extra.push({ id: 'skip', label: `👑 Passer le tour de ${nameOf(players, current.id)}` })
+    if (isHost && !inHand) extra.push({ id: 'lobby', label: '👑 Retour au salon' })
+    const dealBtn: PhoneButton[] =
+      isHost && !inHand ? [{ id: 'deal', label: table ? '👑 Main suivante' : '👑 Distribuer une main', tone: 'primary', disabled: online.length < 2 }] : []
     if (!table || !seat) {
       views[p.id] = {
         title: table ? 'Main en cours' : 'Poker',
         status: table ? 'Tu joueras à la prochaine main.' : `Chacun reçoit ${stack} gorgées de jetons par main.`,
-        buttons: [...(!inHand ? [{ id: 'deal', label: 'Distribuer une main', tone: 'primary' as const, disabled: online.length < 2 }] : []), ...extra],
+        buttons: [...dealBtn, ...extra],
       }
       continue
     }
@@ -105,7 +113,7 @@ export function PokerTv() {
         status: mine?.evaluation ? mine.evaluation.label : mine?.folded ? 'Couché' : undefined,
         cards: seat.hand,
         info,
-        buttons: [{ id: 'deal', label: 'Main suivante', tone: 'primary', disabled: online.length < 2 }, ...extra],
+        buttons: [...dealBtn, ...extra],
       }
       continue
     }
@@ -125,14 +133,17 @@ export function PokerTv() {
       cards: seat.hand,
       cardsLabel: 'Tes cartes (toi seul les vois)',
       info,
-      buttons,
+      buttons: [...buttons, ...extra],
       yourTurn: mine,
     }
   }
 
   usePhoneViews('poker', views, (pid, action) => {
-    if (action === 'lobby' && pid === host && !inHand) return go('lobby')
-    if (action === 'deal' && !inHand) return newHand()
+    if (pid === host) {
+      if (action === 'lobby' && !inHand) return go('lobby')
+      if (action === 'deal' && !inHand) return newHand()
+      if (action === 'skip' && inHand && current && current.id !== pid) return skipTurn()
+    }
     if (!table || !inHand) return
     const av = getAvailableActions(table, pid)
     if (action === 'fold') play(pid, { type: 'fold' })
@@ -219,9 +230,7 @@ export function PokerTv() {
         {inHand && current && (
           <>
             <h2>À {nameOf(players, current.id)} de parler</h2>
-            <button type="button" className="btn" onClick={skipTurn}>
-              Passer son tour
-            </button>
+            <p className={styles.hostHint}>Absent ? Le chef 👑 peut passer son tour.</p>
           </>
         )}
         {!inHand && result && (
@@ -239,14 +248,7 @@ export function PokerTv() {
             </ul>
           </>
         )}
-        {!inHand && (
-          <button type="button" className="btn btn-primary" disabled={online.length < 2} onClick={newHand} autoFocus>
-            {table ? 'Main suivante' : 'Distribuer une main'}
-          </button>
-        )}
-        <button type="button" className="btn btn-small" data-tv-back onClick={() => go('lobby')}>
-          ↩ Salon
-        </button>
+        {!inHand && <p className={styles.hostHint}>👑 Le chef distribue la main suivante depuis son téléphone.</p>}
       </aside>
     </div>
   )

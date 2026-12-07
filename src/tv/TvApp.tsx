@@ -7,6 +7,7 @@ import { RouletteTv } from './games/RouletteTv'
 import { Lobby } from './Lobby'
 import { Recap } from './Recap'
 import { Skyline } from '../ui/Skyline'
+import { Scoreboard } from './Scoreboard'
 import { SipFeed } from './SipFeed'
 import { TopBar } from './TopBar'
 import { useTvRemote } from './useTvRemote'
@@ -41,8 +42,9 @@ export function TvApp() {
         {screen === 'roulette' && <RouletteTv />}
         {screen === 'poker' && <PokerTv />}
         {screen === 'recap' && <Recap />}
+        {screen !== 'lobby' && screen !== 'recap' && <Scoreboard />}
       </main>
-      <SipFeed />
+      {screen !== 'lobby' && <SipFeed />}
     </div>
     </>
   )

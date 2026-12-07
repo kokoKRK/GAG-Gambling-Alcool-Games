@@ -31,8 +31,21 @@ interface Settings {
   maxBet: number
 }
 
+/** Fin de manche : le tableau des scores s'affiche à `showAt`, jusqu'à la manche suivante. */
+export interface RoundBoard {
+  /** Les événements d'id > fromEvent appartiennent à cette manche (pertes + gorgées reçues). */
+  fromEvent: number
+  showAt: number
+}
+
+/** Délai entre la fin d'une manche et l'apparition du tableau des scores. */
+export const SCOREBOARD_DELAY_MS = 5000
+
 interface PartyState {
   ageOk: boolean
+  board: RoundBoard | null
+  /** Le jeu passe à la manche suivante : on range le tableau des scores. */
+  endRound: () => void
   screen: Screen
   players: Player[]
   settings: Settings
@@ -51,19 +64,21 @@ interface PartyState {
 }
 
 let eventId = 0
-const pushEvents = (events: SipEvent[], add: SipEvent[]) => [...events, ...add].slice(-40)
+const pushEvents = (events: SipEvent[], add: SipEvent[]) => [...events, ...add].slice(-300)
 
 export const usePartyStore = create<PartyState>()(
   persist(
     (set, get) => ({
       ageOk: false,
+      board: null,
       screen: 'lobby',
       players: [],
       settings: { maxBet: 5 },
       events: [],
 
       confirmAge: () => set({ ageOk: true }),
-      go: (screen) => set({ screen }),
+      go: (screen) => set({ screen, board: null }),
+      endRound: () => set({ board: null }),
 
       addPlayer: (id, name) => {
         const { players } = get()
@@ -85,13 +100,14 @@ export const usePartyStore = create<PartyState>()(
 
       applyRound: (results) => {
         const at = Date.now()
+        const board: RoundBoard = { fromEvent: eventId, showAt: at + SCOREBOARD_DELAY_MS }
         const add: SipEvent[] = []
         const solo = get().players.length < 2
         for (const r of results) {
           if (r.drink > 0) add.push({ id: ++eventId, at, kind: 'drink', pid: r.pid, n: r.drink, reason: r.reason })
           if (r.win > 0 && !solo) add.push({ id: ++eventId, at, kind: 'win', pid: r.pid, n: r.win, reason: r.reason })
         }
-        set((s) => ({ players: applyResults(s.players, results), events: pushEvents(s.events, add) }))
+        set((s) => ({ players: applyResults(s.players, results), events: pushEvents(s.events, add), board }))
       },
 
       give: (from, to) => {
@@ -119,6 +135,7 @@ export const usePartyStore = create<PartyState>()(
         set((s) => ({
           players: s.players.map((p) => ({ ...p, drunk: 0, given: 0, toGive: 0 })),
           events: [],
+          board: null,
           screen: 'lobby',
         })),
     }),

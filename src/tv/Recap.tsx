@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { usePartyStore } from '../core/party'
 import { partyAwards, sipLabel } from '../core/sips'
 import type { PhoneView } from '../remote/protocol'
 import { usePhoneViews } from '../remote/usePhoneViews'
+import { hostId, useSeated } from './players'
 import styles from './tv.module.css'
 
 export function Recap() {
@@ -10,17 +12,34 @@ export function Recap() {
   const newParty = usePartyStore((s) => s.newParty)
   const ranked = [...players].sort((a, b) => b.drunk - a.drunk)
   const awards = partyAwards(players)
+  const host = hostId(useSeated())
+  const [confirmReset, setConfirmReset] = useState(false)
 
   const views: Record<string, PhoneView> = {}
   ranked.forEach((p, i) => {
     views[p.id] = {
       title: `Bilan : ${i + 1}${i === 0 ? 'er' : 'e'} sur ${ranked.length}`,
       status: `Tu as bu ${sipLabel(p.drunk)} et fait boire ${sipLabel(p.given)}.`,
-      buttons: [{ id: 'lobby', label: 'Retour au salon', tone: 'primary' }],
+      buttons:
+        p.id !== host
+          ? []
+          : confirmReset
+            ? [
+                { id: 'reset-yes', label: '👑 Oui, tout remettre à zéro', tone: 'danger' },
+                { id: 'reset-no', label: 'Non, annuler' },
+              ]
+            : [
+                { id: 'lobby', label: '👑 Retour au salon', tone: 'primary' },
+                { id: 'reset', label: '👑 Nouvelle soirée (remise à zéro)', tone: 'danger' },
+              ],
     }
   })
-  usePhoneViews('recap', views, (_pid, action) => {
+  usePhoneViews('recap', views, (pid, action) => {
+    if (pid !== host) return
     if (action === 'lobby') go('lobby')
+    if (action === 'reset') setConfirmReset(true)
+    if (action === 'reset-no') setConfirmReset(false)
+    if (action === 'reset-yes') newParty()
   })
 
   return (
@@ -59,14 +78,7 @@ export function Recap() {
           ))}
         </tbody>
       </table>
-      <div className={styles.actions}>
-        <button type="button" className="btn btn-primary" data-tv-back onClick={() => go('lobby')} autoFocus>
-          Retour au salon
-        </button>
-        <button type="button" className="btn btn-danger" onClick={newParty}>
-          Nouvelle soirée (remet à zéro)
-        </button>
-      </div>
+      <p className={styles.hostHint}>👑 Le chef revient au salon ou relance une soirée depuis son téléphone.</p>
     </div>
   )
 }

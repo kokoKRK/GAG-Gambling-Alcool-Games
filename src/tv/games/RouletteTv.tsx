@@ -44,6 +44,7 @@ export function RouletteTv() {
   const players = useSeated()
   const maxBet = usePartyStore((s) => s.settings.maxBet)
   const applyRound = usePartyStore((s) => s.applyRound)
+  const endRound = usePartyStore((s) => s.endRound)
   const go = usePartyStore((s) => s.go)
   const [phase, setPhase] = useState<Phase>('betting')
   const [bets, setBets] = useState<PlacedBet[]>([])
@@ -76,6 +77,7 @@ export function RouletteTv() {
   }
 
   function nextRound() {
+    endRound()
     setBets([])
     setReady({})
     setPicking({})
@@ -119,7 +121,11 @@ export function RouletteTv() {
   for (const p of players) {
     const mine = bets.filter((b) => b.pid === p.id)
     const total = staked(p.id)
-    const extra: PhoneButton[] = p.id === host && phase !== 'spinning' ? [{ id: 'lobby', label: '↩ Salon' }] : []
+    // Le chef de table pilote la partie depuis son téléphone.
+    const isHost = p.id === host
+    const extra: PhoneButton[] = []
+    if (isHost && phase === 'betting' && bets.length > 0) extra.push({ id: 'spin', label: '👑 Lancer la bille' })
+    if (isHost && phase !== 'spinning') extra.push({ id: 'lobby', label: '👑 Retour au salon' })
     if (phase === 'betting') {
       const myChip = chip[p.id] ?? 1
       const full = total >= maxBet
@@ -160,13 +166,16 @@ export function RouletteTv() {
       title: !o ? `Sorti : ${result}` : o.win > 0 ? `Tu distribues ${sipLabel(o.win)} !` : `Tu bois ${sipLabel(o.drink)}`,
       status: `Sorti : ${result} ${result === 0 ? 'vert' : colorOf(result ?? 0) === 'red' ? 'rouge' : 'noir'}`,
       info: o && o.win > 0 && o.drink > 0 ? [`Et tu bois ${sipLabel(o.drink)} pour tes mises perdues.`] : undefined,
-      buttons: [{ id: 'next', label: 'Tour suivant', tone: 'primary' }, ...extra],
+      buttons: isHost ? [{ id: 'next', label: '👑 Tour suivant', tone: 'primary' }, ...extra] : extra,
     }
   }
 
   usePhoneViews('roulette', views, (pid, action) => {
-    if (action === 'lobby' && pid === host) return go('lobby')
-    if (phase === 'result' && action === 'next') return nextRound()
+    if (pid === host) {
+      if (action === 'lobby' && phase !== 'spinning') return go('lobby')
+      if (action === 'spin') return spin()
+      if (action === 'next' && phase === 'result') return nextRound()
+    }
     if (phase !== 'betting') return
     if (action === 'numbers') return setPicking((s) => ({ ...s, [pid]: true }))
     if (action === 'back') return setPicking((s) => ({ ...s, [pid]: false }))
@@ -268,9 +277,7 @@ export function RouletteTv() {
                 </li>
               ))}
             </ul>
-            <button type="button" className="btn btn-primary" disabled={bets.length === 0} onClick={spin}>
-              Lancer la bille
-            </button>
+            <p className={styles.hostHint}>La bille part quand tout le monde a dit « Rien ne va plus », ou quand le chef 👑 la lance.</p>
           </>
         )}
         {phase === 'spinning' && <h2>Rien ne va plus !</h2>}
@@ -287,14 +294,9 @@ export function RouletteTv() {
                 </li>
               ))}
             </ul>
-            <button type="button" className="btn btn-primary" onClick={nextRound} autoFocus>
-              Tour suivant
-            </button>
+            <p className={styles.hostHint}>👑 Le chef lance le tour suivant depuis son téléphone.</p>
           </>
         )}
-        <button type="button" className="btn btn-small" data-tv-back onClick={() => go('lobby')} disabled={phase === 'spinning'}>
-          ↩ Salon
-        </button>
       </aside>
     </div>
   )

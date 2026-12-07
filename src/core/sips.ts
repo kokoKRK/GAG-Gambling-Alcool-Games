@@ -97,3 +97,28 @@ export function partyAwards(players: Player[]): Awards {
     total: players.reduce((s, p) => s + p.drunk, 0),
   }
 }
+
+export interface BoardRow {
+  id: string
+  name: string
+  color: string
+  /** À boire pour cette manche : mise perdue + gorgées reçues des autres. */
+  toDrink: number
+  /** Gagné, encore à distribuer. */
+  toGive: number
+  /** Total bu sur la soirée. */
+  drunk: number
+}
+
+/** Tableau des scores d'une manche, à partir des événements postérieurs à `fromEvent`. */
+export function boardRows(players: Player[], events: SipEvent[], fromEvent: number): BoardRow[] {
+  const toDrink = new Map<string, number>()
+  for (const e of events) {
+    if (e.id <= fromEvent) continue
+    const target = e.kind === 'drink' ? e.pid : e.kind === 'give' ? e.to : null
+    if (target) toDrink.set(target, (toDrink.get(target) ?? 0) + e.n)
+  }
+  return players
+    .map((p) => ({ id: p.id, name: p.name, color: p.color, toDrink: toDrink.get(p.id) ?? 0, toGive: p.toGive, drunk: p.drunk }))
+    .sort((a, b) => b.toDrink - a.toDrink || b.toGive - a.toGive)
+}

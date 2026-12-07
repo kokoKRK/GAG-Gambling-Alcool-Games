@@ -44,6 +44,7 @@ export function BlackjackTv() {
   const maxBet = usePartyStore((s) => s.settings.maxBet)
   const applyRound = usePartyStore((s) => s.applyRound)
   const go = usePartyStore((s) => s.go)
+  const endRound = usePartyStore((s) => s.endRound)
   const [game, setGame] = useState<BjState>(() => createBlackjack())
   const [choices, setChoices] = useState<Record<string, Choice>>({})
   const applied = useRef(false)
@@ -86,6 +87,7 @@ export function BlackjackTv() {
   }
 
   function nextRound() {
+    endRound()
     setChoices({})
     setGame((g) => ({ ...g, phase: 'betting', seats: [], dealer: [], results: [] }))
   }
@@ -140,7 +142,13 @@ export function BlackjackTv() {
   const views: Record<string, PhoneView> = {}
   for (const p of players) {
     const seat = game.seats.find((s) => s.pid === p.id)
-    const extra: PhoneButton[] = p.id === host && (phase === 'betting' || phase === 'settled') ? [{ id: 'lobby', label: '↩ Salon' }] : []
+    // Le chef de table pilote la partie depuis son téléphone.
+    const isHost = p.id === host
+    const extra: PhoneButton[] = []
+    if (isHost && phase === 'betting' && anyBet) extra.push({ id: 'deal', label: '👑 Distribuer maintenant' })
+    if (isHost && phase === 'playing' && turnSeat && turnSeat.pid !== p.id && !busy)
+      extra.push({ id: 'skip', label: `👑 Passer le tour de ${nameOf(players, turnSeat.pid)}` })
+    if (isHost && (phase === 'betting' || phase === 'settled')) extra.push({ id: 'lobby', label: '👑 Retour au salon' })
     if (phase === 'betting') {
       const mine = choices[p.id]
       views[p.id] = {
@@ -161,7 +169,11 @@ export function BlackjackTv() {
       continue
     }
     if (!seat) {
-      views[p.id] = { title: 'Manche en cours', status: 'Tu joueras à la prochaine.', buttons: extra }
+      views[p.id] = {
+        title: 'Manche en cours',
+        status: 'Tu joueras à la prochaine.',
+        buttons: [...(isHost && phase === 'settled' ? [{ id: 'next', label: '👑 Manche suivante', tone: 'primary' as const }] : []), ...extra],
+      }
       continue
     }
     const hand = seat.hands[phase === 'playing' && turnSeat?.pid === p.id ? seat.active : 0]
@@ -173,9 +185,12 @@ export function BlackjackTv() {
         status: busy ? `Mise ${sipLabel(hand.bet)} · carte en route…` : `Total ${totalLabel(hand.cards)} · mise ${sipLabel(hand.bet)}`,
         cards: hand.cards,
         info: [`Croupier : ${game.dealer[0].rank}${game.dealer[0].suit}`, ...others],
-        buttons: mine && !busy
-          ? legalActions(game, p.id).map((a) => ({ id: a, label: ACTION_LABEL[a], tone: a === 'stand' ? undefined : ('primary' as const) }))
-          : [],
+        buttons: [
+          ...(mine && !busy
+            ? legalActions(game, p.id).map((a) => ({ id: a, label: ACTION_LABEL[a], tone: a === 'stand' ? undefined : ('primary' as const) }))
+            : []),
+          ...extra,
+        ],
         yourTurn: mine && !busy,
       }
       continue
@@ -188,13 +203,18 @@ export function BlackjackTv() {
       status: phase === 'dealer' ? (busy ? 'Les cartes tombent…' : `Ton total : ${totalLabel(hand.cards)}`) : results.map((r) => OUTCOME_LABEL[r.outcome]).join(' · '),
       cards: hand.cards,
       info: [busy ? 'Croupier : …' : `Croupier : ${totalLabel(game.dealer)}`, ...others],
-      buttons: phase === 'settled' ? [{ id: 'next', label: 'Manche suivante', tone: 'primary' }, ...extra] : [],
+      buttons: isHost && phase === 'settled' ? [{ id: 'next', label: '👑 Manche suivante', tone: 'primary' }, ...extra] : extra,
       celebrate: phase === 'settled' && results.some((r) => r.outcome === 'blackjack') ? 'BLACKJACK !' : undefined,
     }
   }
 
   usePhoneViews('blackjack', views, (pid, action) => {
-    if (action === 'lobby' && pid === host) return go('lobby')
+    if (pid === host) {
+      if (action === 'lobby' && (game.phase === 'betting' || game.phase === 'settled')) return go('lobby')
+      if (action === 'deal' && game.phase === 'betting') return start()
+      if (action === 'skip' && game.phase === 'playing' && !busy) return play(standAll(game), false)
+      if (action === 'next' && game.phase === 'settled' && !busy) return nextRound()
+    }
     if (game.phase === 'betting') {
       if (action === 'pass') setChoices((c) => ({ ...c, [pid]: 'pass' }))
       const m = /^bet:(\d+)$/.exec(action)
@@ -209,7 +229,6 @@ export function BlackjackTv() {
       if (next !== game) play(next, action !== 'stand')
       return
     }
-    if (game.phase === 'settled' && action === 'next') nextRound()
   })
 
   // --- Télé ---
@@ -293,18 +312,15 @@ export function BlackjackTv() {
           <>
             <h2>Faites vos mises</h2>
             <p className="muted">Sur vos téléphones : de 1 à {maxBet} gorgées. Perdu = tu bois ta mise. Gagné = tu la distribues.</p>
-            <button type="button" className="btn btn-primary" disabled={!anyBet} onClick={start}>
-              Distribuer
-            </button>
+            <p className={styles.hostHint}>Les cartes partent quand tout le monde a misé, ou quand le chef 👑 le décide.</p>
           </>
         )}
         {phase === 'playing' && turnSeat && (
           <>
             <h2>À {nameOf(players, turnSeat.pid)} de jouer</h2>
             <p className="muted">Tirer, rester, doubler ou séparer, sur son téléphone.</p>
-            <button type="button" className="btn" disabled={busy} onClick={() => play(standAll(game), false)}>
-              Passer son tour (reste)
-            </button>
+            <p className={styles.hostHint}>Absent ? Le chef 👑 peut passer son tour.</p>
+
           </>
         )}
         {phase === 'dealer' && <h2>Le croupier joue…</h2>}
@@ -325,14 +341,9 @@ export function BlackjackTv() {
                 )
               })}
             </ul>
-            <button type="button" className="btn btn-primary" onClick={nextRound} autoFocus>
-              Manche suivante
-            </button>
+            <p className={styles.hostHint}>👑 Le chef lance la manche suivante depuis son téléphone.</p>
           </>
         )}
-        <button type="button" className="btn btn-small" data-tv-back onClick={() => go('lobby')}>
-          ↩ Salon
-        </button>
       </aside>
       {celebration && <Celebration key={celebration.key} title="BLACKJACK !" subtitle={celebration.subtitle} />}
     </div>

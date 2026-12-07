@@ -28,3 +28,11 @@
 - Tes deux cartes ne s’affichent que sur ton téléphone.
 - Parole, suivre, relancer (relance minimum), tapis, se coucher.
 - Fin de main : chaque perdant **boit ce qu’il a mis** dans le pot, le gagnant **distribue son gain net**.
+
+## Le chef de salon 👑
+
+Le premier joueur connecté est le chef. Depuis son téléphone, il choisit le jeu et la mise max, lance la manche suivante, revient au salon, ouvre le bilan, retire un joueur et peut passer le tour d’un joueur absent. La télé ne fait qu’afficher.
+
+## Fin de manche
+
+5 secondes après la fin d’une manche, la télé affiche le tableau des scores : ce que chacun doit boire et ce qu’il lui reste à distribuer. Les gagnants touchent un joueur sur leur téléphone pour lui faire boire une gorgée ; le tableau se met à jour en direct et le joueur visé reçoit une pop-up.
