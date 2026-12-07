@@ -55,6 +55,8 @@ export interface PhoneEnvelope {
   given: number
   /** Gorgées gagnées à distribuer (boutons « give:<id> »). */
   toGive: number
+  /** Réserve : gorgées qu'il reste à miser (0 = recharge obligatoire). */
+  stock: number
   /** Les autres joueurs (pour distribuer). */
   mates: PhoneMate[]
   game: string | null
@@ -73,6 +75,8 @@ export interface PhoneInbox {
 
 /** Préfixe des actions « donner une gorgée à … », gérées par la TV hors des tables. */
 export const GIVE_PREFIX = 'give:'
+/** Recharge de la réserve : « rebuy:shots » ou « rebuy:culsec ». */
+export const REBUY_PREFIX = 'rebuy:'
 
 /** Clé publique ECDH au format JWK (P-256). */
 export type PublicJwk = JsonWebKey

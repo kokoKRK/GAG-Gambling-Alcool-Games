@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { usePartyStore } from '../core/party'
-import { sipLabel, type SipEvent } from '../core/sips'
+import { REBUY_LABEL, sipLabel, type SipEvent } from '../core/sips'
 import { nameOf } from './players'
 import styles from './tv.module.css'
 
@@ -42,6 +42,11 @@ export function SipFeed() {
             {e.kind === 'win' && (
               <>
                 🎁 <strong>{nameOf(players, e.pid)}</strong> a {sipLabel(e.n)} à distribuer
+              </>
+            )}
+            {e.kind === 'rebuy' && (
+              <>
+                🥃 <strong>{nameOf(players, e.pid)}</strong> recharge {e.n} gorgées contre <strong>{REBUY_LABEL[e.how]}</strong>
               </>
             )}
             {e.kind === 'give' && (

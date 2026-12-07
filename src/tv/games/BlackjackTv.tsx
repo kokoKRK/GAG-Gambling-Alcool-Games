@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { usePartyStore } from '../../core/party'
-import { sipLabel } from '../../core/sips'
+import { betCap, sipLabel, stockOf } from '../../core/sips'
 import {
   act,
   createBlackjack,
@@ -19,7 +19,7 @@ import {
 import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
 import { Celebration } from '../../ui/Celebration'
-import { ChipStack } from '../../ui/ChipStack'
+import { BeerBet } from '../../ui/BeerBet'
 import { CARD_FLIP_MS, CARD_READY_MS, CardRow } from '../../ui/PlayingCard'
 import { hostId, nameOf, useSeated } from '../players'
 import styles from './table.module.css'
@@ -138,6 +138,16 @@ export function BlackjackTv() {
   const phase = busy && game.phase === 'settled' ? 'dealer' : game.phase
   const turnSeat = phase === 'playing' ? game.seats[game.turn] : undefined
 
+  /** Doubler / séparer ajoute une mise : seulement si la réserve la couvre. */
+  function allowedActions(pid: string): BjAction[] {
+    const seat = game.seats.find((x) => x.pid === pid)
+    const stock = stockOf(players.find((x) => x.id === pid) ?? { stock: 0 })
+    if (!seat) return []
+    const committed = seat.hands.reduce((sum, h) => sum + h.bet, 0)
+    const extra = seat.hands[seat.active]?.bet ?? 0
+    return legalActions(game, pid).filter((a) => (a === 'double' || a === 'split' ? committed + extra <= stock : true))
+  }
+
   // --- Téléphones ---
   const views: Record<string, PhoneView> = {}
   for (const p of players) {
@@ -151,11 +161,19 @@ export function BlackjackTv() {
     if (isHost && (phase === 'betting' || phase === 'settled')) extra.push({ id: 'lobby', label: '👑 Retour au salon' })
     if (phase === 'betting') {
       const mine = choices[p.id]
+      const cap = betCap(p, maxBet)
       views[p.id] = {
         title: 'Faites vos mises',
-        status: mine === undefined ? 'Combien de gorgées tu mises ?' : mine === 'pass' ? 'Tu passes cette manche.' : `Mise : ${sipLabel(mine)}`,
+        status:
+          mine === undefined
+            ? cap === 0
+              ? 'Réserve vide : recharge-la pour miser.'
+              : `Combien de gorgées tu mises ? (réserve : ${stockOf(p)})`
+            : mine === 'pass'
+              ? 'Tu passes cette manche.'
+              : `Mise : ${sipLabel(mine)}`,
         buttons: [
-          ...Array.from({ length: maxBet }, (_, i) => ({
+          ...Array.from({ length: cap }, (_, i) => ({
             id: `bet:${i + 1}`,
             label: String(i + 1),
             tone: 'chip' as const,
@@ -177,7 +195,9 @@ export function BlackjackTv() {
       continue
     }
     const hand = seat.hands[phase === 'playing' && turnSeat?.pid === p.id ? seat.active : 0]
-    const others = seat.hands.length > 1 ? seat.hands.map((h, i) => `Main ${i + 1} : ${totalLabel(h.cards)} · ${sipLabel(h.bet)}`) : []
+    const handLine = (h: BjHand, i: number) =>
+      `${seat.hands.length > 1 ? `Main ${i + 1}` : 'Ta main'} : ${busy ? '…' : totalLabel(h.cards)} · 🍺 ${sipLabel(h.bet)} misée${h.bet > 1 ? 's' : ''}${h.doubled ? ' (doublée)' : ''}`
+    const others = seat.hands.map(handLine)
     if (phase === 'playing') {
       const mine = turnSeat?.pid === p.id
       views[p.id] = {
@@ -187,7 +207,7 @@ export function BlackjackTv() {
         info: [`Croupier : ${game.dealer[0].rank}${game.dealer[0].suit}`, ...others],
         buttons: [
           ...(mine && !busy
-            ? legalActions(game, p.id).map((a) => ({ id: a, label: ACTION_LABEL[a], tone: a === 'stand' ? undefined : ('primary' as const) }))
+            ? allowedActions(p.id).map((a) => ({ id: a, label: ACTION_LABEL[a], tone: a === 'stand' ? undefined : ('primary' as const) }))
             : []),
           ...extra,
         ],
@@ -220,11 +240,11 @@ export function BlackjackTv() {
       const m = /^bet:(\d+)$/.exec(action)
       if (m) {
         const n = Number(m[1])
-        if (n >= 1 && n <= maxBet) setChoices((c) => ({ ...c, [pid]: n }))
+        if (n >= 1 && n <= betCap(players.find((x) => x.id === pid), maxBet)) setChoices((c) => ({ ...c, [pid]: n }))
       }
       return
     }
-    if (game.phase === 'playing' && !busy && ['hit', 'stand', 'double', 'split'].includes(action)) {
+    if (game.phase === 'playing' && !busy && allowedActions(pid).includes(action as BjAction)) {
       const next = act(game, pid, action as BjAction)
       if (next !== game) play(next, action !== 'stand')
       return
@@ -255,13 +275,16 @@ export function BlackjackTv() {
                 return (
                   <div key={p.id} className={`${styles.seat} ${p.online ? '' : styles.offline}`} style={{ '--seat': p.color } as CSSProperties}>
                     <p className={styles.seatName}>{p.name}</p>
+                    <p className={styles.seatStock}>
+                      réserve <b className="num">{stockOf(p)}</b>
+                    </p>
                     <div className={styles.seatBet}>
                       {c === undefined ? (
-                        <span className={styles.waiting}>MISE…</span>
+                        <span className={styles.waiting}>{stockOf(p) === 0 ? 'À SEC : RECHARGE…' : 'MISE…'}</span>
                       ) : c === 'pass' ? (
                         <span className="muted">passe</span>
                       ) : (
-                        <ChipStack n={c} color={p.color} />
+                        <BeerBet n={c} color={p.color} />
                       )}
                     </div>
                   </div>
@@ -293,7 +316,7 @@ export function BlackjackTv() {
                           />
                           <div className={styles.seatBet}>
                             <span className={styles.total}>{busy ? '…' : phase === 'settled' ? handValue(h.cards).total : totalLabel(h.cards)}</span>
-                            <ChipStack n={h.bet} size="sm" color={p?.color} />
+                            <BeerBet n={h.bet} size="sm" color={p?.color} />
                             {results[i] && (
                               <strong className={`${styles.outcome} ${styles[`out_${results[i].outcome}`]}`}>{OUTCOME_LABEL[results[i].outcome]}</strong>
                             )}
@@ -311,7 +334,7 @@ export function BlackjackTv() {
         {phase === 'betting' && (
           <>
             <h2>Faites vos mises</h2>
-            <p className="muted">Sur vos téléphones : de 1 à {maxBet} gorgées. Perdu = tu bois ta mise. Gagné = tu la distribues.</p>
+            <p className="muted">Sur vos téléphones : de 1 à {maxBet} gorgées, prises dans votre réserve. Perdu = tu bois ta mise. Gagné = tu la distribues.</p>
             <p className={styles.hostHint}>Les cartes partent quand tout le monde a misé, ou quand le chef 👑 le décide.</p>
           </>
         )}

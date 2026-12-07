@@ -432,3 +432,22 @@
     opacity: 0;
   }
 }
+
+.counterEmpty {
+  color: var(--red, #e46a5e);
+}
+.rebuy {
+  display: grid;
+  gap: 0.75rem;
+}
+.rebuyLead {
+  font-size: 1.15rem;
+}
+.rebuyLead strong {
+  color: var(--amber-soft);
+  font-size: 1.4rem;
+}
+.rebuyNote {
+  font-size: 0.9rem;
+  color: var(--muted);
+}

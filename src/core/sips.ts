@@ -1,8 +1,10 @@
 /**
  * Économie de GAG : une seule monnaie, la **gorgée**.
  *
- * - On mise des gorgées.
- * - Perdre : on boit sa mise.
+ * - Chacun a une réserve de 10 gorgées à miser (au maximum).
+ * - On mise des gorgées prises dans sa réserve.
+ * - Perdre : on boit sa mise, et elle sort de la réserve.
+ * - Réserve vide : on la recharge (10 gorgées) contre 5 shots ou un cul sec.
  * - Gagner : on **distribue** ses gains aux autres joueurs, depuis son téléphone.
  *
  * Fonctions pures (testées) ; le store `party.ts` les applique.
@@ -18,7 +20,17 @@ export interface Player {
   given: number
   /** Gorgées gagnées pas encore distribuées. */
   toGive: number
+  /** Réserve : gorgées qu'il reste à miser (10 au départ, 10 au maximum). */
+  stock: number
+  /** Recharges payées (shots ou culs secs). */
+  rebuys: number
 }
+
+/** Réserve de départ (et maximum) de chaque joueur. */
+export const START_STOCK = 10
+
+export type RebuyKind = 'shots' | 'culsec'
+export const REBUY_LABEL: Record<RebuyKind, string> = { shots: '5 shots', culsec: '1 cul sec (verre plein)' }
 
 /** Résultat d'une manche pour un joueur (déjà converti en gorgées). */
 export interface SipResult {
@@ -33,6 +45,7 @@ export type SipEvent =
   | { id: number; at: number; kind: 'drink'; pid: string; n: number; reason: string }
   | { id: number; at: number; kind: 'win'; pid: string; n: number; reason: string }
   | { id: number; at: number; kind: 'give'; pid: string; to: string; n: number }
+  | { id: number; at: number; kind: 'rebuy'; pid: string; how: RebuyKind; n: number }
 
 export const PLAYER_COLORS = ['#e0c56a', '#e46a5e', '#5fb3d9', '#7bd88f', '#c792ea', '#f29e4c', '#ef7fb0', '#9fd8cf']
 
@@ -50,8 +63,25 @@ export function applyResults(players: Player[], results: SipResult[]): Player[] 
     if (mine.length === 0) return p
     const drink = mine.reduce((s, r) => s + Math.max(0, Math.floor(r.drink)), 0)
     const win = solo ? 0 : mine.reduce((s, r) => s + Math.max(0, Math.floor(r.win)), 0)
-    return { ...p, drunk: p.drunk + drink, toGive: p.toGive + win }
+    return { ...p, drunk: p.drunk + drink, toGive: p.toGive + win, stock: Math.max(0, stockOf(p) - drink) }
   })
+}
+
+/** Réserve d'un joueur (anciennes sauvegardes sans réserve : pleine). */
+export function stockOf(p: Pick<Player, 'stock'>): number {
+  return typeof p.stock === 'number' ? Math.max(0, Math.min(START_STOCK, p.stock)) : START_STOCK
+}
+
+/** Mise maximale possible : la limite de la table, sans dépasser sa réserve. */
+export function betCap(p: Pick<Player, 'stock'> | undefined, maxBet: number): number {
+  return p ? Math.min(maxBet, stockOf(p)) : 0
+}
+
+/** Recharge la réserve (seulement quand elle est vide). */
+export function rebuy(players: Player[], pid: string): Player[] | null {
+  const p = players.find((x) => x.id === pid)
+  if (!p || stockOf(p) > 0) return null
+  return players.map((x) => (x.id === pid ? { ...x, stock: START_STOCK, rebuys: (x.rebuys ?? 0) + 1 } : x))
 }
 
 /** `from` donne `n` gorgée(s) à `to`. Renvoie `null` si le don est impossible. */

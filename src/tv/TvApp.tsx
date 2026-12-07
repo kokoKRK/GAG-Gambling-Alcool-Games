@@ -6,6 +6,7 @@ import { PokerTv } from './games/PokerTv'
 import { RouletteTv } from './games/RouletteTv'
 import { Lobby } from './Lobby'
 import { Recap } from './Recap'
+import { RebuyBanner } from './RebuyBanner'
 import { Skyline } from '../ui/Skyline'
 import { Scoreboard } from './Scoreboard'
 import { SipFeed } from './SipFeed'
@@ -43,8 +44,9 @@ export function TvApp() {
         {screen === 'poker' && <PokerTv />}
         {screen === 'recap' && <Recap />}
         {screen !== 'lobby' && screen !== 'recap' && <Scoreboard />}
+        <RebuyBanner />
       </main>
-      {screen !== 'lobby' && <SipFeed />}
+      <SipFeed />
     </div>
     </>
   )

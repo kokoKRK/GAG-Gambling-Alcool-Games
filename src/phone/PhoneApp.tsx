@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
-import { sipLabel } from '../core/sips'
+import { REBUY_LABEL, sipLabel, START_STOCK } from '../core/sips'
 import { usePhoneStore } from '../remote/phoneStore'
-import { GIVE_PREFIX, readJoinCode, type PhoneButton } from '../remote/protocol'
+import { GIVE_PREFIX, readJoinCode, REBUY_PREFIX, type PhoneButton } from '../remote/protocol'
 import { Celebration } from '../ui/Celebration'
 import { CardRow } from '../ui/PlayingCard'
 import { Skyline } from '../ui/Skyline'
@@ -108,6 +108,10 @@ function Controller() {
       <header className={styles.bar} style={{ '--seat': envelope.color } as CSSProperties}>
         <span className={styles.dot} style={{ background: envelope.color }} />
         <strong className={styles.me}>{envelope.name}</strong>
+        <span className={`${styles.counter} ${envelope.stock === 0 ? styles.counterEmpty : ''}`} title="Réserve : gorgées qu'il te reste à miser">
+          <small>RÉSERVE</small>
+          {envelope.stock}
+        </span>
         <span className={styles.counter} title="Gorgées bues">
           <small>BU</small>
           {envelope.drunk}
@@ -135,6 +139,7 @@ function Controller() {
       {view.yourTurn && <div key={view.title} className={styles.turnFlash} aria-hidden />}
       {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} />}
       <ReceivedPopup />
+      {envelope.stock === 0 && <RebuyPanel onPick={(how) => void press(`${REBUY_PREFIX}${how}`)} />}
 
       <h1 className={styles.viewTitle}>{view.title}</h1>
       {view.status && <p className={styles.status}>{view.status}</p>}
@@ -191,6 +196,28 @@ function ReceivedPopup() {
         <button type="button" className="btn btn-primary" onClick={dismiss} autoFocus>
           Santé !
         </button>
+      </div>
+    </div>
+  )
+}
+
+/** Réserve vide : on la recharge contre 5 shots ou un cul sec, au choix. */
+function RebuyPanel({ onPick }: { onPick: (how: 'shots' | 'culsec') => void }) {
+  return (
+    <div className={styles.popupBackdrop} role="alertdialog" aria-modal="true" aria-labelledby="rebuy-title">
+      <div className={`${styles.popup} ${styles.rebuy}`}>
+        <p className={styles.popupKicker}>Réserve à sec</p>
+        <h2 id="rebuy-title" className={styles.popupTitle}>Tu as perdu toutes tes gorgées</h2>
+        <p className={styles.rebuyLead}>
+          Pour récupérer <strong className="num">{START_STOCK}</strong> gorgées, choisis ton prix :
+        </p>
+        <button type="button" className="btn btn-primary" onClick={() => onPick('shots')}>
+          🥃 {REBUY_LABEL.shots}
+        </button>
+        <button type="button" className="btn btn-danger" onClick={() => onPick('culsec')}>
+          🍺 {REBUY_LABEL.culsec}
+        </button>
+        <p className={styles.rebuyNote}>Toute la table le verra sur la télé. On boit, puis on rejoue.</p>
       </div>
     </div>
   )

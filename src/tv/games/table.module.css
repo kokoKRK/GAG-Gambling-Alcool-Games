@@ -395,8 +395,8 @@
 }
 .dots {
   position: absolute;
-  bottom: 0.15rem;
-  right: 0.15rem;
+  top: -1.05rem;
+  right: -0.45rem;
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -466,4 +466,17 @@
   color: var(--amber-soft);
   background: rgba(240, 168, 58, 0.08);
   box-shadow: inset 0.25rem 0 0 var(--amber);
+}
+
+.seatStock {
+  margin: -0.2rem 0 0.2rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.seatStock b {
+  font-size: 1.05rem;
+  color: var(--sepia);
+  letter-spacing: 0;
 }

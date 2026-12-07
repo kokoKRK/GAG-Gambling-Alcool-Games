@@ -9,7 +9,10 @@ import {
   giveSips,
   MAX_PLAYERS,
   pickColor,
+  rebuy,
+  START_STOCK,
   uniqueName,
+  type RebuyKind,
   type Player,
   type SipEvent,
   type SipResult,
@@ -57,6 +60,8 @@ interface PartyState {
   removePlayer: (id: string) => void
   applyRound: (results: SipResult[]) => void
   give: (from: string, to: string) => boolean
+  /** Réserve vide : 10 gorgées contre 5 shots ou un cul sec. */
+  rebuy: (pid: string, how: RebuyKind) => boolean
   /** Distribue au hasard ce qu'un joueur n'a pas donné (téléphone éteint…). */
   giveRandomly: (from: string) => void
   setMaxBet: (n: number) => void
@@ -91,6 +96,8 @@ export const usePartyStore = create<PartyState>()(
           drunk: 0,
           given: 0,
           toGive: 0,
+          stock: START_STOCK,
+          rebuys: 0,
         }
         set({ players: [...players, player] })
         return null
@@ -118,6 +125,14 @@ export const usePartyStore = create<PartyState>()(
         return true
       },
 
+      rebuy: (pid, how) => {
+        const next = rebuy(get().players, pid)
+        if (!next) return false
+        const ev: SipEvent = { id: ++eventId, at: Date.now(), kind: 'rebuy', pid, how, n: START_STOCK }
+        set((s) => ({ players: next, events: pushEvents(s.events, [ev]) }))
+        return true
+      },
+
       giveRandomly: (from) => {
         for (;;) {
           const { players } = get()
@@ -133,7 +148,7 @@ export const usePartyStore = create<PartyState>()(
 
       newParty: () =>
         set((s) => ({
-          players: s.players.map((p) => ({ ...p, drunk: 0, given: 0, toGive: 0 })),
+          players: s.players.map((p) => ({ ...p, drunk: 0, given: 0, toGive: 0, stock: START_STOCK, rebuys: 0 })),
           events: [],
           board: null,
           screen: 'lobby',
@@ -141,6 +156,12 @@ export const usePartyStore = create<PartyState>()(
     }),
     {
       name: 'gag-party-v2',
+      version: 1,
+      // v0 → v1 : réserve de 10 gorgées par joueur
+      migrate: (old) => {
+        const s = old as { players?: Player[] }
+        return { ...s, players: (s.players ?? []).map((p) => ({ ...p, stock: p.stock ?? START_STOCK, rebuys: p.rebuys ?? 0 })) } as never
+      },
       partialize: (s) => ({ ageOk: s.ageOk, players: s.players, settings: s.settings }),
     },
   ),

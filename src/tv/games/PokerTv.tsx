@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { usePartyStore } from '../../core/party'
-import { sipLabel } from '../../core/sips'
+import { sipLabel, stockOf } from '../../core/sips'
 import {
   createPokerTable,
   getAvailableActions,
@@ -17,14 +17,13 @@ import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
 import { CardRow } from '../../ui/PlayingCard'
 import { hostId, nameOf, useSeated } from '../players'
-import { ChipStack } from '../../ui/ChipStack'
+import { BeerBet } from '../../ui/BeerBet'
 import styles from './table.module.css'
 
 const STREET: Record<string, string> = { preflop: 'Préflop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Abattage', settled: 'Fin de la main' }
 
 export function PokerTv() {
   const players = useSeated()
-  const maxBet = usePartyStore((s) => s.settings.maxBet)
   const applyRound = usePartyStore((s) => s.applyRound)
   const endRound = usePartyStore((s) => s.endRound)
   const go = usePartyStore((s) => s.go)
@@ -32,8 +31,8 @@ export function PokerTv() {
   const [result, setResult] = useState<HandResult | null>(null)
   const lastButton = useRef<string | null>(null)
   const host = hostId(players)
-  const stack = maxBet * 2
-  const online = players.filter((p) => p.online)
+  // Tapis de chaque joueur = sa réserve de gorgées (10 max). Réserve vide : il recharge avant de rejouer.
+  const online = players.filter((p) => p.online && stockOf(p) > 0)
   const inHand = table && table.phase !== 'settled'
   const current = table && table.currentPlayerIndex >= 0 ? table.players[table.currentPlayerIndex] : undefined
 
@@ -54,7 +53,7 @@ export function PokerTv() {
     if (online.length < 2) return
     endRound()
     let t = createPokerTable({
-      players: online.map((p) => ({ id: p.id, name: p.name, chips: stack })),
+      players: online.map((p) => ({ id: p.id, name: p.name, chips: stockOf(p) })),
       smallBlind: 1,
       bigBlind: 2,
     })
@@ -96,14 +95,19 @@ export function PokerTv() {
     if (!table || !seat) {
       views[p.id] = {
         title: table ? 'Main en cours' : 'Poker',
-        status: table ? 'Tu joueras à la prochaine main.' : `Chacun reçoit ${stack} gorgées de jetons par main.`,
+        status:
+          stockOf(p) === 0
+            ? 'Réserve vide : recharge-la pour jouer.'
+            : table
+              ? 'Tu joueras à la prochaine main.'
+              : `Ton tapis = ta réserve : ${sipLabel(stockOf(p))}.`,
         buttons: [...dealBtn, ...extra],
       }
       continue
     }
     const info = [
       table.community.length ? `Tapis : ${table.community.map((c) => c.rank + c.suit).join(' ')}` : 'Préflop',
-      `Pot : ${getPot(table)} · ton tapis : ${seat.chips}`,
+      `Pot : 🍺 ${getPot(table)} · ton tapis : ${seat.chips} · ta mise : ${seat.totalBet}`,
     ]
     if (!inHand && result) {
       const mine = result.players.find((r) => r.playerId === p.id)
@@ -162,7 +166,7 @@ export function PokerTv() {
           <p className={styles.label}>{table ? STREET[table.phase] : 'Texas Hold’em'}</p>
           {table && (
             <div className={styles.pot}>
-              <ChipStack n={getPot(table) || result?.pots.reduce((s, p) => s + p.amount, 0) || 0} size="lg" label="Pot" />
+              <BeerBet n={getPot(table) || result?.pots.reduce((s, p) => s + p.amount, 0) || 0} size="lg" label="Pot" />
             </div>
           )}
           <div className={styles.community}>
@@ -170,7 +174,7 @@ export function PokerTv() {
               table?.community[i] ? <CardRow key={i} cards={[table.community[i]]} size="lg" baseDelay={i < 3 ? i * 650 : 0} /> : <div key={i} className={styles.cardSlot} />,
             )}
           </div>
-          <p className={styles.rule}>Blindes 1/2 · {stack} gorgées de jetons par main · perdu = bois ta mise, gagné = distribue</p>
+          <p className={styles.rule}>Blindes 1/2 · tapis = ta réserve (10 max) · perdu = bois ta mise, gagné = distribue</p>
         </div>
 
         <div className={styles.seats}>
@@ -195,12 +199,12 @@ export function PokerTv() {
                   ) : (
                     <>
                       <small>
-                        <ChipStack n={seat.chips} size="xs" color="#6f8a9c" label={`Reste ${seat.chips}`} />
+                        <BeerBet n={seat.chips} size="xs" color="#6f8a9c" label={`Reste ${seat.chips}`} />
                         tapis
                       </small>
                       {seat.bet > 0 && (
                         <small>
-                          <ChipStack n={seat.bet} size="sm" color={p?.color} label={`Mise ${seat.bet}`} />
+                          <BeerBet n={seat.bet} size="sm" color={p?.color} label={`Mise ${seat.bet}`} />
                           {seat.allIn ? 'tapis !' : 'mise'}
                         </small>
                       )}

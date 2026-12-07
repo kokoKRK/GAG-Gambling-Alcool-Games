@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { usePartyStore } from '../../core/party'
-import { sipLabel } from '../../core/sips'
+import { betCap, sipLabel, stockOf } from '../../core/sips'
 import {
   betKey,
   betLabel,
@@ -18,7 +18,7 @@ import {
 import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
 import { hostId, nameOf, useSeated } from '../players'
-import { ChipStack } from '../../ui/ChipStack'
+import { BeerBet } from '../../ui/BeerBet'
 import styles from './table.module.css'
 
 type Phase = 'betting' | 'spinning' | 'result'
@@ -60,6 +60,7 @@ export function RouletteTv() {
 
   const chips = [1, 2, 5].filter((n) => n <= maxBet)
   const staked = (pid: string) => bets.filter((b) => b.pid === pid).reduce((s, b) => s + b.stake, 0)
+  const capOf = (pid: string) => betCap(players.find((p) => p.id === pid), maxBet)
   const online = players.filter((p) => p.online)
   const allReady = online.length > 0 && online.every((p) => ready[p.id])
 
@@ -105,7 +106,7 @@ export function RouletteTv() {
   }, [phase, result, bets, applyRound])
 
   function place(pid: string, bet: RouletteBet) {
-    const stake = Math.min(chip[pid] ?? 1, maxBet - staked(pid))
+    const stake = Math.min(chip[pid] ?? 1, capOf(pid) - staked(pid))
     if (stake <= 0) return
     setReady((r) => ({ ...r, [pid]: false }))
     setBets((list) => {
@@ -128,11 +129,12 @@ export function RouletteTv() {
     if (isHost && phase !== 'spinning') extra.push({ id: 'lobby', label: '👑 Retour au salon' })
     if (phase === 'betting') {
       const myChip = chip[p.id] ?? 1
-      const full = total >= maxBet
+      const cap = capOf(p.id)
+      const full = total >= cap
       if (picking[p.id]) {
         views[p.id] = {
           title: 'Numéro plein (×5)',
-          status: `Jeton ${myChip} · misé ${total}/${maxBet}`,
+          status: `${myChip} par clic · misé 🍺 ${total}/${cap}`,
           layout: 'grid',
           buttons: [
             ...Array.from({ length: 37 }, (_, n) => ({ id: `bet:number-${n}`, label: String(n), tone: toneOf({ kind: 'number', n }), disabled: full })),
@@ -143,8 +145,11 @@ export function RouletteTv() {
       }
       views[p.id] = {
         title: 'Faites vos jeux',
-        status: `Misé ${total}/${maxBet} gorgées${ready[p.id] ? ' · prêt ✓' : ''}`,
-        info: mine.map((b) => `${betLabel(b.bet)} : ${sipLabel(b.stake)}`),
+        status:
+          cap === 0
+            ? 'Réserve vide : recharge-la pour miser.'
+            : `Misé 🍺 ${total}/${cap} gorgées (réserve ${stockOf(p)})${ready[p.id] ? ' · prêt ✓' : ''}`,
+        info: mine.map((b) => `${betLabel(b.bet)} : 🍺 ${sipLabel(b.stake)}`),
         buttons: [
           ...chips.map((n) => ({ id: `chip:${n}`, label: String(n), tone: 'chip' as const, active: n === myChip })),
           ...OUTSIDE.map((b) => ({ id: `bet:${betKey(b)}`, label: `${betLabel(b)} ×${multiplier(b)}`, tone: toneOf(b), disabled: full })),
@@ -158,7 +163,7 @@ export function RouletteTv() {
       continue
     }
     if (phase === 'spinning') {
-      views[p.id] = { title: 'La bille tourne…', info: mine.map((b) => `${betLabel(b.bet)} : ${sipLabel(b.stake)}`), buttons: [] }
+      views[p.id] = { title: 'La bille tourne…', info: mine.map((b) => `${betLabel(b.bet)} : 🍺 ${sipLabel(b.stake)}`), buttons: [] }
       continue
     }
     const o = outcomes.find((x) => x.pid === p.id)
@@ -200,7 +205,7 @@ export function RouletteTv() {
     bets
       .filter((b) => betKey(b.bet) === betKey(bet))
       .map((b) => (
-        <ChipStack
+        <BeerBet
           key={b.pid}
           n={b.stake}
           size="xs"
@@ -273,7 +278,7 @@ export function RouletteTv() {
             <ul className={styles.results}>
               {players.map((p) => (
                 <li key={p.id} className={p.online ? '' : styles.offline}>
-                  <strong>{p.name}</strong> {staked(p.id) > 0 ? <ChipStack n={staked(p.id)} size="sm" color={p.color} /> : <span className="muted">—</span>} {ready[p.id] ? '✓' : ''}
+                  <strong>{p.name}</strong> {staked(p.id) > 0 ? <BeerBet n={staked(p.id)} size="sm" color={p.color} /> : <span className="muted">—</span>} {ready[p.id] ? '✓' : ''}
                 </li>
               ))}
             </ul>

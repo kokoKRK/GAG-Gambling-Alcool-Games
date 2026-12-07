@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { usePartyStore } from '../core/party'
-import { boardRows } from '../core/sips'
-import { ChipStack } from '../ui/ChipStack'
+import { boardRows, stockOf } from '../core/sips'
 import { hostId, nameOf, useSeated } from './players'
 import styles from './Scoreboard.module.css'
 
@@ -26,6 +25,7 @@ export function Scoreboard() {
   const lastGive = [...events].reverse().find((e) => e.kind === 'give' && e.id > board.fromEvent)
   const pending = rows.reduce((s, r) => s + r.toGive, 0)
   const host = hostId(players)
+  const reserve = (id: string) => stockOf(players.find((p) => p.id === id) ?? { stock: 0 })
 
   return (
     <div className={styles.overlay} role="region" aria-label="Tableau des scores">
@@ -39,6 +39,7 @@ export function Scoreboard() {
             <span role="columnheader">Joueur</span>
             <span role="columnheader">À boire</span>
             <span role="columnheader">À distribuer</span>
+            <span role="columnheader">Réserve</span>
             <span role="columnheader">Total bu</span>
           </div>
           {rows.map((r) => (
@@ -52,13 +53,14 @@ export function Scoreboard() {
                 <b key={r.toDrink} className={`num ${styles.big} ${r.toDrink > 0 ? styles.drink : styles.zero}`}>
                   {r.toDrink}
                 </b>
-                <ChipStack n={r.toDrink} size="sm" color="#c8423a" />
               </span>
               <span role="cell" className={styles.giveCell}>
                 <b key={r.toGive} className={`num ${styles.big} ${r.toGive > 0 ? styles.give : styles.zero}`}>
                   {r.toGive}
                 </b>
-                <ChipStack n={r.toGive} size="sm" color="#7bd88f" />
+              </span>
+              <span role="cell" className={`num ${styles.total} ${reserve(r.id) === 0 ? styles.drink : ''}`}>
+                {reserve(r.id) === 0 ? 'À SEC' : reserve(r.id)}
               </span>
               <span role="cell" className={`num ${styles.total}`}>
                 {r.drunk}

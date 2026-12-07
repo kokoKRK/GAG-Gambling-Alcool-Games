@@ -6,13 +6,14 @@
 import { create } from 'zustand'
 import { generateRoomCode } from '../core/roomCode'
 import { usePartyStore } from '../core/party'
-import type { SipEvent } from '../core/sips'
+import { stockOf, type SipEvent } from '../core/sips'
 import { deriveSharedKey, generateKeyPair, open, samePublicKey, seal, type KeyPairJwk } from './crypto'
 import { openLink, type Link, type LinkStatus } from './link'
 import {
   type PhoneInbox,
   cleanName,
   GIVE_PREFIX,
+  REBUY_PREFIX,
   idleView,
   type ActionPayload,
   type LinkMessage,
@@ -159,6 +160,7 @@ async function pushViews(force = false) {
       drunk: player.drunk,
       given: player.given,
       toGive: player.toGive,
+      stock: stockOf(player),
       mates: party.players.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name, color: p.color })),
       game: tableGame,
       view,
@@ -235,6 +237,11 @@ async function onMessage(msg: LinkMessage) {
       const action = payload.a.slice(0, 60)
       if (action.startsWith(GIVE_PREFIX)) {
         usePartyStore.getState().give(msg.pid, action.slice(GIVE_PREFIX.length))
+        return
+      }
+      if (action.startsWith(REBUY_PREFIX)) {
+        const how = action.slice(REBUY_PREFIX.length)
+        if (how === 'shots' || how === 'culsec') usePartyStore.getState().rebuy(msg.pid, how)
         return
       }
       tableHandler?.(msg.pid, action)

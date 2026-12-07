@@ -33,7 +33,7 @@
 }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 7rem;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 1.1fr) 8rem 7rem;
   align-items: center;
   gap: 1rem;
   padding: 0.55rem 1rem;
