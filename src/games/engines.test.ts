@@ -152,6 +152,22 @@ describe('blackjack split', () => {
     expect(table.phase).toBe('playing')
   })
 
+  it('après split : hit / re-split restent sur le même joueur', () => {
+    let table = playing([[hand(['8', '8'], 10)], [hand(['9', '7'], 10)]], ['8', '3', '2', '4', '5'])
+    table = playerSplit(table) // 8+8 | 8+3
+    expect(table.activeSeat).toBe(0)
+    expect(table.seats[0].hands).toHaveLength(2)
+    expect(canSplit(table)).toBe(true) // 8+8 encore splittable
+    table = playerSplit(table) // 3 mains
+    expect(table.activeSeat).toBe(0)
+    expect(table.seats[0].hands).toHaveLength(3)
+    expect(table.phase).toBe('playing')
+    table = playerHit(table) // tire sur la 1re main
+    expect(table.activeSeat).toBe(0)
+    expect(table.phase).toBe('playing')
+    expect(table.seats[0].hands[0].cards.length).toBeGreaterThanOrEqual(2)
+  })
+
   it('autorise le split de deux cartes valant 10 (10 + K)', () => {
     expect(canSplit(playing([[hand(['10', 'K'], 10)]], ['2', '3']))).toBe(true)
     expect(canSplit(playing([[hand(['9', 'K'], 10)]], ['2', '3']))).toBe(false)
