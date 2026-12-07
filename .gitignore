@@ -35,3 +35,4 @@ dist-ssr
 !.cursor/rules/
 !.cursor/rules/**
 agent-tools
+*.tsbuildinfo
