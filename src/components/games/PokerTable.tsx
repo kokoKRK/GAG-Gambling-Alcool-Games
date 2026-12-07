@@ -20,7 +20,13 @@ import { TurnBanner } from '../TurnBanner'
 import { playDeal } from '../../lib/sound'
 import { useMatchSync } from '../../lib/useMatchSync'
 import { parsePokerSync, pokerMatchPhase } from '../../lib/matchSync'
+import { usePhonePlayerIds, usePhoneViews } from '../../remote/usePhoneViews'
+import type { PhoneButton, PhoneView } from '../../remote/protocol'
+import { gorgeLabel } from '../../lib/tvEconomy'
 import styles from './TableShared.module.css'
+
+/** Mode TV : on mise des gorgées (15 au départ) → blindes 1/2 au lieu de 10/20. */
+const TV_BLINDS = { smallBlind: 1, bigBlind: 2 } as const
 
 export function PokerTable() {
   const players = usePartyStore((s) => s.players)
@@ -30,7 +36,10 @@ export function PokerTable() {
   const resolveSideBets = usePartyStore((s) => s.resolveSideBets)
 
   const [table, setTable] = useState<PT | null>(null)
-  const [raiseTo, setRaiseTo] = useState(40)
+  const tv = isTvMode()
+  const unit = tv ? 'gorgées' : 'GAG$'
+  const phoneIds = usePhonePlayerIds()
+  const [raiseTo, setRaiseTo] = useState(tv ? 4 : 40)
   const [revealed, setRevealed] = useState(false)
 
   // Sync en ligne : l'hôte lance la main (RNG) et règle ; chacun joue son tour.
@@ -66,7 +75,13 @@ export function PokerTable() {
         applyChipDelta(
           pr.playerId,
           delta,
-          delta < 0 ? 'Poker — mise perdue' : 'Poker — pot remporté',
+          delta < 0
+            ? tv
+              ? `Poker — bois ${gorgeLabel(-delta)} !`
+              : 'Poker — mise perdue'
+            : 'Poker — pot remporté',
+          // TV : perdre N gorgées = boire N gorgées (comme au blackjack)
+          tv,
         )
       }
     }
@@ -134,10 +149,16 @@ export function PokerTable() {
 
   function newHand() {
     if (players.length < 2 || (online && !isHost)) return
+    // Joueurs arrivés (téléphone) ou partis depuis la dernière main : on refait la table
+    const sameSeats =
+      table &&
+      table.players.length === players.length &&
+      players.every((p) => table.players.some((seat) => seat.id === p.id))
     const base =
-      table ??
+      (sameSeats ? table : null) ??
       createPokerTable({
         players: players.map((p) => ({ id: p.id, name: p.name, chips: p.coins })),
+        ...(tv ? TV_BLINDS : {}),
       })
     // Resync stacks depuis le salon avant la main
     const synced: PT = {
@@ -169,12 +190,12 @@ export function PokerTable() {
     commit(settled)
   }
 
-  function act(type: 'fold' | 'check' | 'call' | 'raise' | 'allin') {
+  function act(type: 'fold' | 'check' | 'call' | 'raise' | 'allin', to = raiseTo) {
     if (!table || !actingId || !canAct(actingId)) return
     try {
       const next =
         type === 'raise'
-          ? playerAction(table, actingId, { type: 'raise', to: raiseTo })
+          ? playerAction(table, actingId, { type: 'raise', to })
           : playerAction(table, actingId, { type })
       setRevealed(false)
       applySettlement(next)
@@ -182,6 +203,85 @@ export function PokerTable() {
       console.warn(err)
     }
   }
+
+  // ---------------- Téléphones : cartes privées + actions ----------------
+  const phoneViews: Record<string, PhoneView> = {}
+  const pot = table ? getPot(table) : 0
+  const board = table?.community.map((c) => c.rank + c.suit).join(' ') ?? ''
+  for (const p of players) {
+    const seat = table?.players.find((x) => x.id === p.id)
+    const info: string[] = []
+    if (table && table.phase !== 'waiting') {
+      info.push(board ? `Board : ${board}` : 'Board : en attente du flop')
+      if (table.phase !== 'settled') info.push(`Pot : ${pot} · Mise en cours : ${table.currentBet}`)
+    }
+    let myEval: string | null = null
+    if (seat && seat.hand.length && table && !seat.folded && seat.hand.length + table.community.length >= 5) {
+      try {
+        myEval = evaluateHand([...seat.hand, ...table.community]).label
+      } catch {
+        myEval = null
+      }
+    }
+    const cards = seat && seat.hand.length && table?.phase !== 'waiting' ? seat.hand : undefined
+    const base = {
+      cards,
+      cardsLabel: cards ? (seat?.folded ? 'Couché' : myEval ? `Tes cartes · ${myEval}` : 'Tes cartes (privées)') : undefined,
+      info,
+    }
+    let view: PhoneView
+    if (!table || table.phase === 'waiting' || table.phase === 'settled') {
+      const res = table?.lastResult?.players.find((r) => r.playerId === p.id)
+      if (res) info.push(`Dernière main : ${res.net >= 0 ? '+' : ''}${res.net} ${unit}`)
+      view = {
+        title: table?.lastResult ? 'Main terminée' : 'Poker Hold’em',
+        status:
+          res && res.net < 0 && tv ? `Bois ${gorgeLabel(-res.net)} !` : players.length < 2 ? 'Il faut 2 joueurs.' : undefined,
+        ...base,
+        buttons: [{ id: 'deal', label: 'Nouvelle main', tone: 'primary', disabled: players.length < 2 }],
+      }
+    } else if (table.phase === 'showdown') {
+      view = { title: 'Abattage', ...base, buttons: [{ id: 'settle', label: 'Révéler et régler', tone: 'primary' }] }
+    } else if (actingId === p.id && actions) {
+      const bigBlind = table.config.bigBlind
+      const raises = new Set<number>()
+      if (actions.canRaise) {
+        raises.add(actions.minRaiseTo)
+        raises.add(Math.min(actions.maxRaiseTo, Math.max(actions.minRaiseTo, table.currentBet * 2 + bigBlind)))
+      }
+      const buttons: PhoneButton[] = [
+        { id: 'fold', label: 'Se coucher', tone: 'danger', disabled: !actions.canFold },
+        actions.canCheck
+          ? { id: 'check', label: 'Parler (check)' }
+          : { id: 'call', label: `Suivre ${actions.callAmount}`, disabled: !actions.canCall },
+        ...[...raises].sort((a, b) => a - b).map((to) => ({ id: `raise:${to}`, label: `Relancer à ${to}` })),
+        { id: 'allin', label: `Tapis (${seat?.chips ?? 0})`, tone: 'primary' as const },
+      ]
+      view = { title: 'À toi de parler', status: actions.callAmount ? `${actions.callAmount} à suivre` : undefined, yourTurn: true, ...base, buttons }
+    } else {
+      view = { title: acting ? `Au tour de ${acting.name}` : 'Main en cours', ...base, buttons: [] }
+    }
+    phoneViews[p.id] = view
+  }
+
+  usePhoneViews('poker', phoneViews, (pid, a) => {
+    const cur = tableRef.current ?? table
+    if (a === 'deal') {
+      if (!cur || cur.phase === 'waiting' || cur.phase === 'settled') newHand()
+      return
+    }
+    if (a === 'settle') {
+      if (cur && cur.phase === 'showdown') applySettlement(cur)
+      return
+    }
+    if (!cur || cur.players[cur.currentPlayerIndex]?.id !== pid) return
+    if (a.startsWith('raise:')) {
+      const to = Number(a.slice(6))
+      if (Number.isInteger(to)) act('raise', to)
+      return
+    }
+    if (a === 'fold' || a === 'check' || a === 'call' || a === 'allin') act(a)
+  })
 
   return (
     <div className={styles.wrap}>
@@ -195,7 +295,10 @@ export function PokerTable() {
           ← Salon
         </button>
         <h1>Poker Hold&apos;em</h1>
-        <p className={styles.hint}>Blinds 10/20 · pots annexes · 18+</p>
+        <p className={styles.hint}>
+          Blinds {table?.config.smallBlind ?? (tv ? TV_BLINDS.smallBlind : 10)}/
+          {table?.config.bigBlind ?? (tv ? TV_BLINDS.bigBlind : 20)} · pots annexes · 18+
+        </p>
       </div>
       <PlayerRail />
       <SipGiftBar />
@@ -229,7 +332,7 @@ export function PokerTable() {
             const show =
               table?.phase === 'showdown' ||
               table?.phase === 'settled' ||
-              (isActor && revealed) ||
+              (isActor && revealed && !phoneIds.has(seat.id)) ||
               (online && seat.id === myId) // en ligne : chacun voit toujours sa propre main
             return (
               <div
@@ -254,7 +357,9 @@ export function PokerTable() {
                   ))}
                 </div>
                 <span>
-                  Mise {seat.bet} GAG$ · Solde {seat.chips} GAG$
+                  {tv
+                    ? `Mise ${gorgeLabel(seat.bet)} · reste ${gorgeLabel(seat.chips)}`
+                    : `Mise ${seat.bet} GAG$ · Solde ${seat.chips} GAG$`}
                 </span>
                 {seat.bet > 0 && (
                   <ChipStack
@@ -304,6 +409,18 @@ export function PokerTable() {
             </p>
             {!canAct(actingId) ? (
               <p className={styles.hint}>En attente de {acting?.name ?? 'ce joueur'}…</p>
+            ) : !revealed && actingId && phoneIds.has(actingId) ? (
+              <>
+                <p className={styles.hint}>📱 {acting?.name} joue sur son téléphone (ses cartes restent cachées).</p>
+                <div className={styles.actions}>
+                  <button type="button" disabled={!actions?.canFold} onClick={() => act('fold')}>
+                    Fold pour {acting?.name}
+                  </button>
+                  <button type="button" disabled={!actions?.canCheck} onClick={() => act('check')}>
+                    Check pour {acting?.name}
+                  </button>
+                </div>
+              </>
             ) : !revealed ? (
               <button type="button" className={styles.primary} onClick={() => setRevealed(true)}>
                 {acting?.name} — révéler mes cartes
@@ -316,7 +433,7 @@ export function PokerTable() {
                     type="number"
                     min={actions?.minRaiseTo ?? 0}
                     max={actions?.maxRaiseTo ?? 0}
-                    step={10}
+                    step={tv ? 1 : 10}
                     value={raiseTo}
                     onChange={(e) => setRaiseTo(Number(e.target.value))}
                   />
@@ -351,7 +468,7 @@ export function PokerTable() {
             return (
               <li key={pr.playerId}>
                 {p?.name}: net {pr.net >= 0 ? '+' : ''}
-                {pr.net} GAG$
+                {pr.net} {unit}
               </li>
             )
           })}

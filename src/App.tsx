@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { AgeGate } from './components/AgeGate'
 import { MuteToggle } from './components/MuteToggle'
 import { SipToast } from './components/SipToast'
-import { TvOnlyGate } from './components/TvOnlyGate'
+import { PhoneController } from './components/PhoneController'
 import { TvParty } from './components/TvParty'
 import { BlackjackTable } from './components/games/BlackjackTable'
 import { PokerTable } from './components/games/PokerTable'
 import { RouletteTable } from './components/games/RouletteTable'
 import { useTvRemote } from './hooks/useTvRemote'
 import { applyTvModeClass, isTvAccessAllowed } from './lib/tvMode'
+import { readJoinCode } from './remote/protocol'
 import { usePartyStore } from './store/partyStore'
 import styles from './App.module.css'
 
@@ -21,7 +22,9 @@ export default function App() {
   const ensureDailyResets = usePartyStore((s) => s.ensureDailyResets)
   const setFocusPlayer = usePartyStore((s) => s.setFocusPlayer)
   const setScreen = usePartyStore((s) => s.setScreen)
+  // Un lien ?join=CODE (QR code) ouvre toujours la manette, même sur grand écran
   const [allowed] = useState(() => {
+    if (readJoinCode()) return false
     applyTvModeClass()
     return isTvAccessAllowed()
   })
@@ -46,14 +49,8 @@ export default function App() {
     }
   }, [allowed, ageVerified, screen, setScreen])
 
-  if (!allowed) {
-    return (
-      <div className={styles.casinoRoot}>
-        <TvOnlyGate />
-        <footer className={styles.footer}>GAG · 18+ · réservé à la télé · pas d&apos;argent réel</footer>
-      </div>
-    )
-  }
+  // Téléphone / PC : manette de la partie projetée sur la télé
+  if (!allowed) return <PhoneController />
 
   if (!ageVerified || screen === 'age-gate') {
     return (
@@ -68,9 +65,6 @@ export default function App() {
 
   return (
     <div className={`${styles.casinoRoot} ${immersiveTable ? styles.immersive : ''}`}>
-      <a className={styles.skip} href="#main">
-        Aller au contenu
-      </a>
       <div className={styles.shell}>
         {!immersiveTable && (
           <header className={styles.bar}>

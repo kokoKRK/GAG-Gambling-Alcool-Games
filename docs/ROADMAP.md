@@ -10,7 +10,7 @@
 
 ## Prochaine vague
 
-- [ ] Rooms réseau (WebRTC / party code)
+- [x] Téléphones manettes : QR code + code, sans compte, canal chiffré (Supabase Broadcast)
 - [ ] Avatars / thèmes de table
 - [ ] Stats de soirée exportables (JSON / texte)
 - [ ] Plus de règles maison configurables

@@ -6,6 +6,7 @@ import type { RoomPlayerInput } from '../lib/roomParty'
 import { CARD_SKINS, STARTING_COINS } from '../shop/catalog'
 import type { ChipSkinId, SkinId } from '../shop/types'
 import { notifyWalletChange } from '../lib/walletSync'
+import { isTvMode } from '../lib/tvMode'
 
 export type GameId = 'lobby' | 'blackjack' | 'roulette' | 'poker' | 'shop'
 
@@ -73,7 +74,8 @@ interface PartyState {
   setTurnPlayer: (id: string | null) => void
   setFocusPlayer: (id: string | null) => void
   ensureDailyResets: () => void
-  addPlayer: (name: string) => void
+  /** Renvoie l'id du joueur ajouté, ou null (nom vide, doublon, table pleine). */
+  addPlayer: (name: string, id?: string) => string | null
   removePlayer: (id: string) => void
   resetBankrolls: () => void
   applyChipDelta: (
@@ -246,6 +248,9 @@ export const usePartyStore = create<PartyState>()(
       setFocusPlayer: (id) => set({ focusPlayerId: id }),
 
       ensureDailyResets: () => {
+        // Mode TV : on mise des gorgées, pas des GAG$. Un reset à minuit remettrait
+        // tout le monde à 500 « gorgées » en pleine soirée.
+        if (isTvMode()) return
         const players = get().players.map((p) => {
           const reset = applyDailyReset(p)
           return { ...reset, chips: reset.coins }
@@ -253,18 +258,23 @@ export const usePartyStore = create<PartyState>()(
         set({ players })
       },
 
-      addPlayer: (name) => {
+      addPlayer: (name, id) => {
         const trimmed = name.trim().slice(0, 16)
-        if (!trimmed) return
+        if (!trimmed) return null
         const { players, startingChips, focusPlayerId } = get()
-        if (players.length >= 8) return
-        if (players.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) return
+        if (players.length >= 8) return null
+        if (players.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) return null
+        if (id && players.some((p) => p.id === id)) return null
+        // Couleur libre (après un retrait, deux joueurs pouvaient partager la même)
+        const usedColors = new Set(players.map((p) => p.color))
+        const color =
+          PLAYER_COLORS.find((c) => !usedColors.has(c)) ?? PLAYER_COLORS[players.length % PLAYER_COLORS.length]
         const np = migratePlayer({
-          id: uid(),
+          id: id ?? uid(),
           name: trimmed,
           chips: startingChips,
           totalSips: 0,
-          color: PLAYER_COLORS[players.length % PLAYER_COLORS.length],
+          color,
           coins: startingChips,
           sipBank: 0,
           ownedSkins: ['felt-classic'],
@@ -277,6 +287,7 @@ export const usePartyStore = create<PartyState>()(
           players: [...players, np],
           focusPlayerId: focusPlayerId ?? np.id,
         })
+        return np.id
       },
 
       removePlayer: (id) =>
