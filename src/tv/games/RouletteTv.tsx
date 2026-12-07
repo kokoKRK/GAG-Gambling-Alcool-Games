@@ -311,8 +311,9 @@ function Wheel({ rotation }: { rotation: number }) {
               x={86 * Math.cos(mid)}
               y={86 * Math.sin(mid)}
               fill="#f4ecdc"
-              fontSize="8"
-              fontWeight="700"
+              fontSize="9"
+              fontWeight="800"
+              style={{ fontFamily: 'var(--font-num)' }}
               textAnchor="middle"
               dominantBaseline="central"
               transform={`rotate(${i * SEG} ${86 * Math.cos(mid)} ${86 * Math.sin(mid)})`}

@@ -151,9 +151,11 @@
   flex-wrap: wrap;
 }
 .total {
-  font-family: var(--font-display);
+  font-family: var(--font-num);
   font-size: 1.15rem;
   color: var(--sepia);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 800;
 }
 /* Jeton de mise */
 .chip {
@@ -162,7 +164,7 @@
   width: 1.7rem;
   height: 1.7rem;
   border-radius: 50%;
-  font-family: var(--font-display);
+  font-family: var(--font-num);
   font-size: 0.85rem;
   color: #1a1006;
   background:
@@ -171,6 +173,8 @@
   box-shadow:
     0 0 0 2px rgba(0, 0, 0, 0.45),
     0 0.2rem 0.4rem rgba(0, 0, 0, 0.6);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 800;
 }
 .chipBig {
   width: 2.6rem;
@@ -331,11 +335,12 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-family: var(--font-display);
+  font-family: var(--font-num);
   font-size: 3.4rem;
   font-weight: 800;
   border: 0.3rem solid var(--brass-soft);
   animation: pop-in 400ms var(--ease) both;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .board {
   display: grid;
@@ -366,12 +371,13 @@
   place-items: center;
   border: 1px solid rgba(233, 220, 194, 0.22);
   border-radius: 0.15rem;
-  font-family: var(--font-display);
-  font-weight: 600;
+  font-family: var(--font-num);
+  font-weight: 800;
   font-size: 1.15rem;
   box-shadow: inset 0 -0.2rem 0 rgba(0, 0, 0, 0.25);
   min-height: 2.6rem;
   padding: 0.2rem;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .n_red {
   background: var(--red);
@@ -415,6 +421,7 @@
   color: var(--muted);
 }
 .histNum {
+  font-family: var(--font-num);
   display: inline-grid;
   place-items: center;
   min-width: 1.9rem;
@@ -423,4 +430,5 @@
   color: var(--ivory);
   font-weight: 800;
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums lining-nums;
 }

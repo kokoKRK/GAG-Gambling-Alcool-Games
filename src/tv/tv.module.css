@@ -75,12 +75,18 @@
   font-weight: 700;
 }
 .chipSips {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: var(--amber-soft);
-  font-family: var(--font-display);
+  
 }
 .chipGive {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: var(--success);
-  font-family: var(--font-display);
+  
 }
 .offline {
   opacity: 0.42;
@@ -282,10 +288,13 @@
   cursor: not-allowed;
 }
 .gameEmoji {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   position: absolute;
   top: 0.4rem;
   right: 0.8rem;
-  font-family: var(--font-display);
+  
   font-weight: 700;
   font-size: 4.6rem;
   line-height: 1;

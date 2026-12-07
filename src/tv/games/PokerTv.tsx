@@ -152,7 +152,7 @@ export function PokerTv() {
           </p>
           <div className={styles.community}>
             {Array.from({ length: 5 }, (_, i) =>
-              table?.community[i] ? <CardRow key={i} cards={[table.community[i]]} size="lg" /> : <div key={i} className={styles.cardSlot} />,
+              table?.community[i] ? <CardRow key={i} cards={[table.community[i]]} size="lg" baseDelay={i < 3 ? i * 650 : 0} /> : <div key={i} className={styles.cardSlot} />,
             )}
           </div>
           <p className={styles.rule}>Blindes 1/2 · {stack} gorgées de jetons par main · perdu = bois ta mise, gagné = distribue</p>

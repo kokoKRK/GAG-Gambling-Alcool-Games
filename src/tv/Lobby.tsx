@@ -66,7 +66,7 @@ export function Lobby() {
                   {p.id === host && <span className={styles.crown}> 👑</span>}
                 </span>
                 <span className="muted">{p.online ? '📱' : 'hors ligne'}</span>
-                <span>🍺 {p.drunk}</span>
+                <span className="num">🍺 {p.drunk}</span>
                 {p.toGive > 0 && (
                   <button type="button" className="btn btn-small" onClick={() => giveRandomly(p.id)}>
                     🎁 {p.toGive} au hasard

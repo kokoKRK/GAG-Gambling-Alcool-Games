@@ -13,8 +13,8 @@
   height: calc(var(--w) * 1.4);
   flex: none;
   perspective: 40rem;
-  animation: deal-in 520ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 140ms);
+  animation: deal-in var(--arrive, 750ms) cubic-bezier(0.25, 0.8, 0.3, 1) both;
+  animation-delay: var(--delay, 0ms);
 }
 .sm {
   --w: 2.9rem;
@@ -27,14 +27,17 @@
   transition: filter 400ms;
 }
 
-/* Arrive du sabot (en haut à droite), en tournoyant. */
+/* Glisse depuis le sabot (en haut à droite), face cachée, puis se pose. */
 @keyframes deal-in {
   0% {
     opacity: 0;
-    transform: translate(9rem, -7rem) rotate(-35deg) scale(0.7);
+    transform: translate(14rem, -10rem) rotate(-28deg) scale(0.8);
   }
-  60% {
+  25% {
     opacity: 1;
+  }
+  85% {
+    transform: translate(0, -0.25rem) rotate(1.5deg) scale(1.02);
   }
   100% {
     opacity: 1;
@@ -46,13 +49,86 @@
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transition: transform 650ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  transition: transform var(--flip, 700ms) cubic-bezier(0.45, 0, 0.2, 1);
+}
+/* Au retournement, la carte se soulève un instant. */
+.up .inner {
+  animation: lift var(--flip, 700ms) ease-in-out;
+}
+@keyframes lift {
+  50% {
+    translate: 0 -0.5rem;
+    scale: 1.08;
+  }
 }
 .flipped {
   transform: rotateY(180deg);
 }
 
 .face,
+.back {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--w) * 0.09);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 0.3rem 0.9rem rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.face {
+  background:
+    radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255, 255, 255, 0.6), transparent 60%),
+    linear-gradient(160deg, #f8f0de 0%, #e6d6b6 100%);
+  color: #17181b;
+  font-family: var(--font-display);
+}
+.red {
+  color: #b02a22;
+}
+
+/* Chiffres : Barlow très gras, chasse fixe, lisibles de loin. */
+.corner {
+  position: absolute;
+  top: 0.28em;
+  left: 0.3em;
+  display: grid;
+  justify-items: center;
+  font-family: var(--font-num);
+  font-size: calc(var(--w) * 0.17);
+  line-height: 1;
+}
+.corner b {
+  font-weight: 800;
+  font-size: 1.35em;
+  letter-spacing: -0.04em;
+}
+.cornerBottom {
+  top: auto;
+  left: auto;
+  bottom: 0.28em;
+  right: 0.3em;
+  transform: rotate(180deg);
+}
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  line-height: 0.9;
+}
+.center b {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-size: calc(var(--w) * 0.52);
+  letter-spacing: -0.06em;
+  font-variant-numeric: lining-nums;
+}
+.center i {
+  font-style: normal;
+  font-size: calc(var(--w) * 0.3);
+}
+
 .back {
   position: absolute;
   inset: 0;

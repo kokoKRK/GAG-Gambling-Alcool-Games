@@ -151,9 +151,11 @@
   font-size: 1.15rem;
 }
 .counter {
-  font-family: var(--font-display);
+  font-family: var(--font-num);
   font-size: 1.1rem;
   color: var(--sepia);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 800;
 }
 .counter small {
   font-size: 0.65rem;
@@ -255,6 +257,7 @@
 }
 /* Jetons de mise */
 .tone_chip {
+  font-family: var(--font-num);
   clip-path: none;
   aspect-ratio: 1;
   min-height: 0;
@@ -269,6 +272,8 @@
   box-shadow:
     0 0 0 3px rgba(0, 0, 0, 0.5),
     0 0.3rem 0.6rem rgba(0, 0, 0, 0.6);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 800;
 }
 .buttons:has(.tone_chip) {
   grid-template-columns: repeat(5, minmax(0, 1fr));

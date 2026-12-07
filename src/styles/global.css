@@ -34,6 +34,8 @@
 
   --font-display: 'Oswald', 'Arial Narrow', system-ui, sans-serif;
   --font-body: 'Barlow', system-ui, sans-serif;
+  /* Chiffres : gras, larges, chasse fixe, lisibles de loin sur la télé. */
+  --font-num: 'Barlow', 'Arial Black', system-ui, sans-serif;
   --cut: 0.9rem;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -222,6 +224,13 @@ html.tv button:focus {
 
 .muted {
   color: var(--muted);
+}
+
+.num {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
 }
 
 .kicker {
