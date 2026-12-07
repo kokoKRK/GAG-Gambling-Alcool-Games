@@ -7,4 +7,8 @@ const base = process.env.GITHUB_ACTIONS === 'true' ? '/GAG-Gambling-Alcool-Games
 export default defineConfig({
   base,
   plugins: [react()],
+  server: {
+    host: true, // accessible depuis Google TV sur le réseau local
+    port: 5173,
+  },
 })

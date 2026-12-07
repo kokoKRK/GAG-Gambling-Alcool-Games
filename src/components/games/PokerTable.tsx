@@ -10,6 +10,7 @@ import {
   type HandResult,
   type PokerTable as PT,
 } from '../../games/poker'
+import { isTvMode } from '../../lib/tvMode'
 import { usePartyStore } from '../../store/partyStore'
 import { CardView } from '../CardView'
 import { ChipStack } from '../CasinoChip'
@@ -185,7 +186,12 @@ export function PokerTable() {
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
-        <button type="button" className={styles.link} onClick={() => setScreen('online')}>
+        <button
+          type="button"
+          className={styles.link}
+          data-tv-back
+          onClick={() => setScreen(isTvMode() ? 'tv-party' : 'online')}
+        >
           ← Salon
         </button>
         <h1>Poker Hold&apos;em</h1>

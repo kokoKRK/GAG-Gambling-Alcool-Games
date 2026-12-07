@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AgeGate } from './components/AgeGate'
 import { AuthPanel } from './components/AuthPanel'
 import { Home } from './components/Home'
@@ -7,9 +7,12 @@ import { OnlineLobby } from './components/OnlineLobby'
 import { RulesDrawer } from './components/RulesDrawer'
 import { Shop } from './components/Shop'
 import { SipToast } from './components/SipToast'
+import { TvParty } from './components/TvParty'
 import { BlackjackTable } from './components/games/BlackjackTable'
 import { PokerTable } from './components/games/PokerTable'
 import { RouletteTable } from './components/games/RouletteTable'
+import { useTvRemote } from './hooks/useTvRemote'
+import { applyTvModeClass, isTvMode, setTvMode } from './lib/tvMode'
 import { CURRENCY } from './shop/catalog'
 import { usePartyStore } from './store/partyStore'
 import { useAuthStore } from './store/authStore'
@@ -23,9 +26,23 @@ export default function App() {
   const focusPlayerId = usePartyStore((s) => s.focusPlayerId)
   const ensureDailyResets = usePartyStore((s) => s.ensureDailyResets)
   const setFocusPlayer = usePartyStore((s) => s.setFocusPlayer)
+  const setScreen = usePartyStore((s) => s.setScreen)
   const session = useAuthStore((s) => s.session)
   const profile = useAuthStore((s) => s.profile)
   const hydrateAuth = useAuthStore((s) => s.hydrate)
+  const [tv, setTv] = useState(() => applyTvModeClass())
+
+  useTvRemote(tv)
+
+  useEffect(() => {
+    const onTv = (e: Event) => {
+      const on = Boolean((e as CustomEvent<boolean>).detail)
+      setTv(on)
+      applyTvModeClass()
+    }
+    window.addEventListener('gag-tv-mode', onTv)
+    return () => window.removeEventListener('gag-tv-mode', onTv)
+  }, [])
 
   useEffect(() => {
     ensureDailyResets()
@@ -38,11 +55,11 @@ export default function App() {
     if (!focusPlayerId && players[0]) setFocusPlayer(players[0].id)
   }, [players, focusPlayerId, setFocusPlayer])
 
-  // Aligne le joueur focus sur le profil cloud (GAG$ / skins) sans écraser une table online
+  // Aligne le joueur focus sur le profil cloud (sauf salon TV local / table)
   useEffect(() => {
     if (!profile || !session) return
     const party = usePartyStore.getState()
-    if (party.screen === 'table') return
+    if (party.screen === 'table' || party.screen === 'tv-party' || isTvMode()) return
     const existing = party.players.find((p) => p.id === profile.id)
     if (!existing) {
       if (party.players.length >= 8) return
@@ -90,6 +107,13 @@ export default function App() {
     })
   }, [profile, session])
 
+  function toggleTv() {
+    const next = !tv
+    setTvMode(next)
+    setTv(next)
+    if (next) setScreen('tv-party')
+  }
+
   if (!ageVerified || screen === 'age-gate') {
     return (
       <div className={styles.casinoRoot}>
@@ -109,12 +133,19 @@ export default function App() {
           <button
             type="button"
             className={styles.logo}
-            onClick={() => usePartyStore.getState().setScreen('home')}
+            onClick={() => setScreen(tv ? 'tv-party' : 'home')}
           >
             GAG
           </button>
           <span className={styles.tag}>18+</span>
-          {session && profile ? (
+          {tv ? (
+            <span className={styles.wallet} title="Mode télé">
+              <span className={styles.walletName}>Mode TV</span>
+              <span className={styles.walletBal}>
+                {players.length} joueur{players.length > 1 ? 's' : ''}
+              </span>
+            </span>
+          ) : session && profile ? (
             <span className={styles.wallet} title="Ton solde personnel">
               <span className={styles.walletName}>{profile.display_name}</span>
               <span className={styles.walletBal}>
@@ -129,23 +160,33 @@ export default function App() {
           )}
           <nav className={styles.nav} aria-label="Principal">
             <MuteToggle />
-            <RulesDrawer />
-            <button type="button" onClick={() => usePartyStore.getState().setScreen('home')}>
-              Accueil
+            {!tv && <RulesDrawer />}
+            <button type="button" onClick={() => setScreen(tv ? 'tv-party' : 'home')}>
+              {tv ? 'Salon TV' : 'Accueil'}
             </button>
-            <button type="button" onClick={() => usePartyStore.getState().setScreen('online')}>
-              Salon
-            </button>
-            <button type="button" onClick={() => usePartyStore.getState().setActiveGame('shop')}>
-              Boutique
-            </button>
-            <button type="button" onClick={() => usePartyStore.getState().setScreen('auth')}>
-              {session ? 'Compte' : 'Connexion'}
+            {!tv && (
+              <button type="button" className="tv-hide" onClick={() => setScreen('online')}>
+                Salon
+              </button>
+            )}
+            {!tv && (
+              <button type="button" className="tv-hide" onClick={() => usePartyStore.getState().setActiveGame('shop')}>
+                Boutique
+              </button>
+            )}
+            {!tv && (
+              <button type="button" className="tv-hide" onClick={() => setScreen('auth')}>
+                {session ? 'Compte' : 'Connexion'}
+              </button>
+            )}
+            <button type="button" onClick={toggleTv} title="UI grande + télécommande">
+              {tv ? 'Quitter TV' : 'Mode TV'}
             </button>
           </nav>
         </header>
         <main id="main" className={styles.main}>
           {screen === 'home' && <Home />}
+          {screen === 'tv-party' && <TvParty />}
           {screen === 'online' && <OnlineLobby />}
           {screen === 'shop' && <Shop />}
           {screen === 'auth' && <AuthPanel />}
@@ -156,7 +197,9 @@ export default function App() {
       </div>
       <SipToast />
       <footer className={styles.footer}>
-        GAG — 18+. GAG$ personnels ({DAILY_HINT}). Aucun argent réel.
+        {tv
+          ? 'GAG TV — passe la télécommande à chaque tour · 18+ · aucun argent réel'
+          : `GAG — 18+. GAG$ personnels (${DAILY_HINT}). Aucun argent réel.`}
       </footer>
     </div>
   )

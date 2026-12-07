@@ -1,9 +1,23 @@
+import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
+import { isTvMode } from '../lib/tvMode'
 import { usePartyStore } from '../store/partyStore'
 import styles from './AgeGate.module.css'
 
 export function AgeGate() {
   const verifyAge = usePartyStore((s) => s.verifyAge)
+  const setScreen = usePartyStore((s) => s.setScreen)
+  const enterRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isTvMode()) return
+    enterRef.current?.focus()
+  }, [])
+
+  function enter() {
+    verifyAge()
+    if (isTvMode()) setScreen('tv-party')
+  }
 
   return (
     <section className={styles.gate} aria-labelledby="age-title">
@@ -28,7 +42,7 @@ export function AgeGate() {
           responsable, et comprendre que GAG est un jeu de société — pas un casino en ligne.
         </p>
         <div className={styles.actions}>
-          <button type="button" className={styles.enter} onClick={verifyAge}>
+          <button ref={enterRef} type="button" className={styles.enter} onClick={enter} autoFocus>
             J&apos;ai 18 ans ou plus — entrer
           </button>
           <a className={styles.exit} href="https://www.joueurs-info-service.fr/" rel="noreferrer">

@@ -435,6 +435,29 @@
   padding: 0.5rem 0.6rem;
 }
 
+.betPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.betPreset,
+.betPresetOn {
+  min-width: 3.4rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  border: 2px solid rgba(201, 162, 39, 0.4);
+  background: rgba(10, 10, 11, 0.65);
+  color: var(--ivory);
+  font-weight: 700;
+}
+
+.betPresetOn {
+  border-color: var(--brass-soft);
+  background: var(--felt-grad);
+  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.35);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

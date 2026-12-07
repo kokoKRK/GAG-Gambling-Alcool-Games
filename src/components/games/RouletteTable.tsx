@@ -11,6 +11,7 @@ import {
   type RouletteColor,
 } from '../../games/roulette'
 import { CURRENCY } from '../../shop/catalog'
+import { isTvMode } from '../../lib/tvMode'
 import { usePartyStore, type Player } from '../../store/partyStore'
 import { useAuthStore } from '../../store/authStore'
 import { useMatchStore, type MatchPhase } from '../../store/matchStore'
@@ -499,7 +500,12 @@ export function RouletteTable() {
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
-        <button type="button" className={styles.link} onClick={() => setScreen('online')}>
+        <button
+          type="button"
+          className={styles.link}
+          data-tv-back
+          onClick={() => setScreen(isTvMode() ? 'tv-party' : 'online')}
+        >
           ← Salon
         </button>
         <p className={styles.hint}>Roulette européenne · 0 vert · mises en {CURRENCY}</p>

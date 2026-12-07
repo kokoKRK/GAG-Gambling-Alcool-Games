@@ -19,6 +19,7 @@ import {
   type BlackjackResult,
   type BlackjackTable as BJ,
 } from '../../games/blackjack'
+import { isTvMode } from '../../lib/tvMode'
 import { usePartyStore } from '../../store/partyStore'
 import { PlayerRail } from '../PlayerRail'
 import { SipGiftBar } from '../SipGiftBar'
@@ -30,6 +31,8 @@ import { blackjackMatchPhase, parseBlackjackSync } from '../../lib/matchSync'
 import { DealtCard } from './DealtCard'
 import styles from './TableShared.module.css'
 import bjStyles from './BlackjackTable.module.css'
+
+const TV_BET_PRESETS = [0, 10, 25, 50, 100, 250] as const
 
 const OUTCOME_FR: Record<BlackjackResult['outcome'], string> = {
   win: 'gagné',
@@ -252,7 +255,12 @@ export function BlackjackTable() {
   return (
     <div className={styles.wrap}>
       <div className={styles.top}>
-        <button type="button" className={styles.link} onClick={() => setScreen('online')}>
+        <button
+          type="button"
+          className={styles.link}
+          data-tv-back
+          onClick={() => setScreen(isTvMode() ? 'tv-party' : 'online')}
+        >
           ← Salon
         </button>
         <p className={styles.hint}>
@@ -421,20 +429,41 @@ export function BlackjackTable() {
 
         {table.phase === 'betting' || table.phase === 'settled' ? (
           <div className={bjStyles.console}>
-            <div className={bjStyles.bets}>
+            <div className={bjStyles.bets} data-tv-dock={isTvMode() ? '' : undefined}>
               {players.map((p) => (
-                <label key={p.id} className={bjStyles.betLabel}>
-                  Mise {p.name}
-                  <input
-                    type="number"
-                    min={0}
-                    max={p.coins}
-                    step={5}
-                    value={betDraft[p.id] ?? 0}
-                    disabled={!canAct(p.id)}
-                    onChange={(e) => changeBet(p.id, Number(e.target.value))}
-                  />
-                </label>
+                <div key={p.id} className={bjStyles.betLabel}>
+                  <span>
+                    Mise {p.name}
+                    {isTvMode() ? ` · ${betDraft[p.id] ?? 0} GAG$` : ''}
+                  </span>
+                  {isTvMode() ? (
+                    <div className={bjStyles.betPresets} role="group" aria-label={`Mise de ${p.name}`}>
+                      {TV_BET_PRESETS.filter((v) => v === 0 || v <= p.coins).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={
+                            (betDraft[p.id] ?? 0) === v ? bjStyles.betPresetOn : bjStyles.betPreset
+                          }
+                          disabled={!canAct(p.id)}
+                          onClick={() => changeBet(p.id, v)}
+                        >
+                          {v === 0 ? '0' : v}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <input
+                      type="number"
+                      min={0}
+                      max={p.coins}
+                      step={5}
+                      value={betDraft[p.id] ?? 0}
+                      disabled={!canAct(p.id)}
+                      onChange={(e) => changeBet(p.id, Number(e.target.value))}
+                    />
+                  )}
+                </div>
               ))}
             </div>
             <button

@@ -1,0 +1,57 @@
+/* Mode Google TV / 10 pieds — activé via html.tv-mode (?tv=1) */
+
+html.tv-mode {
+  --tv-scale: 1.35;
+  font-size: 22px;
+}
+
+html.tv-mode body {
+  cursor: none;
+}
+
+html.tv-mode button,
+html.tv-mode [role='button'],
+html.tv-mode a,
+html.tv-mode input,
+html.tv-mode select,
+html.tv-mode [data-tv-focus] {
+  min-height: 3.2rem;
+  min-width: 3.2rem;
+  font-size: 1.15rem;
+  border-radius: 14px;
+}
+
+html.tv-mode :focus-visible,
+html.tv-mode :focus {
+  outline: 4px solid var(--brass-soft, #e0c56a) !important;
+  outline-offset: 6px !important;
+  box-shadow: 0 0 0 6px rgba(201, 162, 39, 0.35);
+}
+
+html.tv-mode .tv-hide {
+  display: none !important;
+}
+
+html.tv-mode .tv-only {
+  display: block !important;
+}
+
+.tv-only {
+  display: none;
+}
+
+html.tv-mode [data-tv-dock] {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  padding: 1rem 1.25rem 1.5rem;
+  background: linear-gradient(180deg, transparent, rgba(10, 10, 11, 0.92) 28%);
+}
+
+html.tv-mode h1 {
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+}
+
+html.tv-mode h2 {
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+}

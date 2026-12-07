@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { setTvMode } from '../lib/tvMode'
 import { usePartyStore } from '../store/partyStore'
 import styles from './Home.module.css'
 
@@ -55,6 +56,17 @@ export function Home() {
           <button type="button" className={styles.primary} onClick={() => setScreen('online')}>
             Créer ou rejoindre un salon
           </button>
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => {
+              setTvMode(true)
+              window.dispatchEvent(new CustomEvent('gag-tv-mode', { detail: true }))
+              setScreen('tv-party')
+            }}
+          >
+            Mode TV (télécommande)
+          </button>
           <button type="button" className={styles.secondary} onClick={() => setActiveGame('shop')}>
             Boutique GAG$
           </button>
@@ -89,8 +101,8 @@ export function Home() {
       <section className={styles.how} aria-labelledby="how-title">
         <h2 id="how-title">Comment ça marche</h2>
         <p>
-          Tu confirmes avoir 18 ans, tu te connectes, puis tu crées un salon en ligne ou tu le
-          rejoins avec un code. Chacun joue depuis son appareil avec ses GAG$ virtuels.
+          Tu confirmes avoir 18 ans. En ligne : un salon avec code, chacun sur son appareil. Sur
+          Google TV : mode TV, un seul écran, la télécommande passe de main en main.
         </p>
       </section>
     </div>
