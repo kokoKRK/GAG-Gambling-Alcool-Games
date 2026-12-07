@@ -2,71 +2,91 @@
   --chip-face: #2f6b4f;
   --chip-rim: #f2e8d5;
   --chip-ink: #fff;
+  --chip-spot: #f2e8d5;
   position: relative;
   display: inline-grid;
   place-items: center;
   border-radius: 50%;
   flex: 0 0 auto;
-  background: repeating-conic-gradient(
-    from 12deg,
-    var(--chip-rim) 0 18deg,
-    var(--chip-face) 18deg 36deg
-  );
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.35), transparent 42%),
+    repeating-conic-gradient(
+      from 8deg,
+      var(--chip-rim) 0 14deg,
+      var(--chip-face) 14deg 28deg
+    );
   box-shadow:
-    0 0 0 1.5px rgba(10, 10, 11, 0.85),
-    0 3px 0 rgba(0, 0, 0, 0.45),
-    0 5px 8px rgba(0, 0, 0, 0.4);
+    0 0 0 1.5px rgba(10, 10, 11, 0.9),
+    0 2px 0 rgba(255, 255, 255, 0.12) inset,
+    0 4px 0 rgba(0, 0, 0, 0.45),
+    0 8px 14px rgba(0, 0, 0, 0.4);
   font-family: var(--font-display);
   line-height: 1;
   user-select: none;
+  isolation: isolate;
+}
+
+.edge {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--chip-spot) 80%, white);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .sm {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   font-size: 0.55rem;
 }
 
 .md {
-  width: 30px;
-  height: 30px;
-  font-size: 0.7rem;
+  width: 34px;
+  height: 34px;
+  font-size: 0.72rem;
 }
 
 .lg {
-  width: 40px;
-  height: 40px;
-  font-size: 0.85rem;
+  width: 46px;
+  height: 46px;
+  font-size: 0.92rem;
 }
 
 .inner {
   position: absolute;
-  inset: 18%;
+  inset: 20%;
   border-radius: 50%;
-  background: var(--chip-face);
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.28), transparent 50%),
+    var(--chip-face);
   box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
-    0 0 0 1px color-mix(in srgb, var(--chip-rim) 70%, white);
+    inset 0 0 0 1.5px rgba(0, 0, 0, 0.35),
+    0 0 0 1.5px color-mix(in srgb, var(--chip-rim) 75%, white);
   display: grid;
   place-items: center;
+  z-index: 2;
 }
 
 .mark,
 .val {
   color: var(--chip-ink);
   font-weight: 800;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  letter-spacing: -0.02em;
 }
 
 .classic {
-  /* dénominations classiques via variables inline */
+  /* dénominations via variables inline */
 }
 
 .brass {
   --chip-face: #c9a227;
   --chip-rim: #f7edd0;
   --chip-ink: #1a1200;
-  filter: saturate(1.15) contrast(1.08);
+  --chip-spot: #f7edd0;
+  filter: saturate(1.12) contrast(1.06);
 }
 
 .brass .inner {
@@ -79,6 +99,7 @@
   --chip-face: #1a9b8c;
   --chip-rim: #7ef0e0;
   --chip-ink: #041412;
+  --chip-spot: #7ef0e0;
   box-shadow:
     0 0 0 1.5px rgba(10, 10, 11, 0.85),
     0 0 14px rgba(46, 220, 200, 0.65),

@@ -7,6 +7,7 @@ import {
   createTable,
   dealInitial,
   handValue,
+  isNaturalBlackjack,
   MAX_HANDS,
   placeBets,
   playerDouble,
@@ -31,11 +32,13 @@ import { playDeal, playWin } from '../../lib/sound'
 import { useMatchSync } from '../../lib/useMatchSync'
 import { blackjackMatchPhase, parseBlackjackSync } from '../../lib/matchSync'
 import { DealtCard } from './DealtCard'
+import { BlackjackFanfare } from './BlackjackFanfare'
 import styles from './TableShared.module.css'
 import bjStyles from './BlackjackTable.module.css'
 
 const CHIP_PICK_DEFAULT = [5, 10, 25, 50, 100] as const
 const SUSPENSE_MS = 2000
+const BJ_FANFARE_MS = 3200
 
 const OUTCOME_FR: Record<BlackjackResult['outcome'], string> = {
   win: 'gagné',
@@ -59,7 +62,9 @@ export function BlackjackTable() {
   /** -1 = résultats / attente ; 0…n-1 = joueur qui mise ; n = toutes validées. */
   const [betStep, setBetStep] = useState(0)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
+  const [bjFanfare, setBjFanfare] = useState<{ playerName: string; bet: number } | null>(null)
   const settledKey = useRef<string | null>(null)
+  const bjCelebrated = useRef<string | null>(null)
   const shoeRef = useRef<HTMLDivElement>(null)
 
   // Sync en ligne : l'hôte distribue (RNG), l'état complet est partagé après chaque coup.
@@ -141,6 +146,8 @@ export function BlackjackTable() {
     if (!allBetsLocked) return
     if (!Object.values(betDraft).some((v) => v > 0)) return
     settledKey.current = null
+    bjCelebrated.current = null
+    setBjFanfare(null)
     // Le sabot (6 jeux) est conservé d'une manche à l'autre ; remélangé sous le seuil de coupe.
     let next = createTable(
       players.map((p) => p.id),
@@ -149,7 +156,6 @@ export function BlackjackTable() {
     )
     next = placeBets(next, betDraft)
     next = dealInitial(next)
-    if (next.phase === 'dealer') next = resolveDealer(next) // tout le monde a un 21 naturel
     playDeal()
     tableRef.current = next
     setTable(next)
@@ -267,6 +273,38 @@ export function BlackjackTable() {
     if (table.phase === 'betting') setBetStep(0)
   }, [table.phase])
 
+  // Célébration BJ naturel après révélation des cartes, puis advance
+  useEffect(() => {
+    if (table.phase !== 'playing') return
+    const seat = table.seats[table.activeSeat]
+    const hand = seat?.hands[seat.activeHand]
+    if (!seat || !hand || !isNaturalBlackjack(hand)) return
+    const key = `${table.activeSeat}:${seat.activeHand}:${hand.cards.map((c) => c.rank + c.suit).join('')}`
+    if (bjCelebrated.current === key) return
+    bjCelebrated.current = key
+    const name = players.find((p) => p.id === seat.playerId)?.name ?? 'Joueur'
+    const bet = hand.bet
+    // Laisse le vol + flip se terminer avant l’overlay
+    const revealDelay = 2200
+    const showT = window.setTimeout(() => {
+      setBjFanfare({ playerName: name, bet })
+      playWin()
+    }, revealDelay)
+    const advT = window.setTimeout(() => {
+      setBjFanfare(null)
+      let adv = advancePlay(tableRef.current, 'BLACKJACK !')
+      if (adv.phase === 'dealer') adv = resolveDealer(adv)
+      tableRef.current = adv
+      setTable(adv)
+      publish(adv, betDraft, true)
+    }, revealDelay + BJ_FANFARE_MS)
+    return () => {
+      window.clearTimeout(showT)
+      window.clearTimeout(advT)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.phase, table.activeSeat, table.seats, table.message, players])
+
   useEffect(() => {
     if (table.phase !== 'settled' || table.results.length === 0) return
     const key = table.results.map((r) => `${r.playerId}:${r.handIndex}:${r.delta}:${r.outcome}`).join('|')
@@ -274,18 +312,40 @@ export function BlackjackTable() {
     settledKey.current = key
     let natural = false
     const tv = isTvMode()
-    const totals = new Map<string, { delta: number; lost: boolean }>()
+    const bjWins = table.results.filter((r) => r.outcome === 'blackjack')
+    const bjIds = new Set(bjWins.map((r) => r.playerId))
+    const totals = new Map<string, { delta: number; lost: boolean; skipSipBank: boolean }>()
+
     for (const r of table.results) {
       if (r.outcome === 'blackjack') {
         natural = true
         if (!tv) grantSipBank(r.playerId, 2, 'Blackjack naturel — gorgées à offrir')
       }
-      const t = totals.get(r.playerId) ?? { delta: 0, lost: false }
+      const t = totals.get(r.playerId) ?? { delta: 0, lost: false, skipSipBank: false }
       t.delta += r.delta
       t.lost = t.lost || r.outcome === 'lose'
+      if (r.outcome === 'blackjack' && tv) t.skipSipBank = true
       totals.set(r.playerId, t)
       if (r.delta > 0) playWin()
     }
+
+    // TV : tournée générale — chaque non-BJ boit la mise de chaque BJ
+    if (tv && bjWins.length > 0) {
+      for (const bj of bjWins) {
+        const mise = bj.bet > 0 ? bj.bet : Math.max(1, Math.round(bj.delta / 1.5))
+        const winnerName = players.find((p) => p.id === bj.playerId)?.name ?? 'Joueur'
+        for (const p of players) {
+          if (bjIds.has(p.id)) continue
+          applyChipDelta(
+            p.id,
+            -mise,
+            `Tournée générale — BJ de ${winnerName} (${gorgeLabel(mise)})`,
+            true,
+          )
+        }
+      }
+    }
+
     for (const [playerId, t] of totals) {
       if (t.delta === 0) continue
       if (tv) {
@@ -298,14 +358,14 @@ export function BlackjackTable() {
           )
         } else {
           applyChipDelta(playerId, t.delta, 'Gain blackjack')
-          grantSipBank(playerId, t.delta, 'Gains à distribuer en pénalité')
+          if (!t.skipSipBank) grantSipBank(playerId, t.delta, 'Gains à distribuer en pénalité')
         }
       } else {
         applyChipDelta(playerId, t.delta, t.delta < 0 ? 'Blackjack perdu' : 'Blackjack gagné')
       }
     }
     resolveSideBets((b) => b.offerId === 'bet-blackjack', natural)
-  }, [table, applyChipDelta, grantSipBank, resolveSideBets])
+  }, [table, applyChipDelta, grantSipBank, resolveSideBets, players])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -344,16 +404,23 @@ export function BlackjackTable() {
           ? 'Le croupier joue'
           : 'Manche terminée'
 
-  // Joueur d'abord (0,1), croupier ensuite (2,3) — aligné sur dealInitial
+  // Croupier d'abord (0,1), joueur après révélation (~3+) — aligné sur dealInitial
   const firstDealtSeat = table.seats.findIndex((s) => s.hands.some((h) => h.cards.length > 0))
   const dealIdxPlayer = (seatIndex: number, handIndex: number, cardIndex: number) => {
     const order = firstDealtSeat < 0 ? seatIndex : seatIndex - firstDealtSeat
-    return Math.max(0, order) * 10 + handIndex * 4 + cardIndex
+    return 3 + Math.max(0, order) * 10 + handIndex * 4 + cardIndex
   }
-  const dealIdxDealer = (cardIndex: number) => 2 + cardIndex
+  const dealIdxDealer = (cardIndex: number) => cardIndex
 
   return (
     <div className={`${styles.wrap} ${bjStyles.immersiveWrap}`}>
+      {bjFanfare && (
+        <BlackjackFanfare
+          playerName={bjFanfare.playerName}
+          bet={bjFanfare.bet}
+          tv={isTvMode()}
+        />
+      )}
       {!leaveConfirm && (
         <button
           type="button"
@@ -488,6 +555,14 @@ export function BlackjackTable() {
                   table.phase === 'playing' || table.phase === 'dealer' || awaitNewRound
                     ? liveBet
                     : draftBet
+                // Comme au casino : mise sur table déduite du compteur perso (sauf après règlement)
+                const onTable =
+                  table.phase === 'settled' || awaitNewRound
+                    ? 0
+                    : bettingOpen
+                      ? draftBet
+                      : liveBet
+                const displayCoins = Math.max(0, (p?.coins ?? 0) - onTable)
                 // Position sur l'arc : t ∈ [-1, 1], le centre est le plus bas
                 const t = seatCount > 1 ? (seatIndex / (seatCount - 1)) * 2 - 1 : 0
                 const seatStyle = {
@@ -568,6 +643,7 @@ export function BlackjackTable() {
                             playerInitial={(p?.name ?? '?').slice(0, 1).toUpperCase()}
                             skin={p?.chipSkin ?? 'classic'}
                             size="sm"
+                            unit={unit}
                           />
                         ) : (
                           <span className={bjStyles.betEmpty}>
@@ -579,7 +655,7 @@ export function BlackjackTable() {
                     <div className={bjStyles.nameplate}>
                       <strong>{p?.name}</strong>
                       <span className={bjStyles.coins}>
-                        {p?.coins ?? 0} {unit}
+                        {displayCoins} {unit}
                       </span>
                     </div>
                   </div>

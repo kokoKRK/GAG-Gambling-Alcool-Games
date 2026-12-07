@@ -39,8 +39,8 @@ describe('matchSync blackjack', () => {
         },
       ],
       results: [
-        { playerId: 'a', handIndex: 0, delta: 25, outcome: 'win', sips: 0 },
-        { playerId: 'a', handIndex: 1, delta: -25, outcome: 'lose', sips: 1 },
+        { playerId: 'a', handIndex: 0, bet: 25, delta: 25, outcome: 'win', sips: 0 },
+        { playerId: 'a', handIndex: 1, bet: 25, delta: -25, outcome: 'lose', sips: 1 },
       ],
     }
     const parsed = parseBlackjackSync(roundTrip({ rev: 1, by: 'a', table, bets: { a: 25 } }))

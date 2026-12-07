@@ -67,6 +67,21 @@ describe('blackjack', () => {
     expect(['settled', 'dealer', 'playing']).toContain(table.phase)
   })
 
+  it('donne croupier avant le 1er joueur ; BJ naturel ne saute pas l’UI', () => {
+    // Sabot ≥ seuil de coupe : croupier 7+2, joueur A+K
+    const pad = Array.from({ length: 80 }, () => card('4'))
+    const shoe = [card('7'), card('2'), card('A'), card('K'), ...pad]
+    let table = createTable(['a', 'b'], Math.random, shoe)
+    table = placeBets(table, { a: 5, b: 5 })
+    table = dealInitial(table, () => 0)
+    expect(table.dealer.map((c) => c.rank)).toEqual(['7', '2'])
+    expect(table.seats[0].hands[0].cards.map((c) => c.rank)).toEqual(['A', 'K'])
+    expect(table.seats[1].hands[0].cards).toHaveLength(0)
+    expect(table.message).toBe('BLACKJACK !')
+    expect(table.phase).toBe('playing')
+    expect(table.activeSeat).toBe(0)
+  })
+
   it('hit peut bust sans avancer tout de suite', () => {
     let table = createTable(['a'])
     table = {

@@ -4,17 +4,18 @@ import styles from './CasinoChip.module.css'
 
 export type { ChipSkinId }
 
-/** Couleurs casino classiques par dénomination. */
-export const CHIP_VALUE_COLORS: Record<number, { face: string; rim: string; ink: string }> = {
-  1: { face: '#f5f0e6', rim: '#c9a227', ink: '#1a1a1a' },
-  2: { face: '#e8d5f2', rim: '#8a6a9a', ink: '#1a1a1a' },
-  5: { face: '#f2e8d5', rim: '#8a8a8a', ink: '#1a1a1a' },
-  10: { face: '#c45c4a', rim: '#f2e8d5', ink: '#fff' },
-  25: { face: '#2f6b4f', rim: '#f2e8d5', ink: '#fff' },
-  50: { face: '#2a5f9e', rim: '#f2e8d5', ink: '#fff' },
-  100: { face: '#1a1a1c', rim: '#c9a227', ink: '#f2e8d5' },
-  500: { face: '#5b3a8c', rim: '#e0b93c', ink: '#fff' },
-}
+/** Couleurs casino riches par dénomination. */
+export const CHIP_VALUE_COLORS: Record<number, { face: string; rim: string; ink: string; spot: string }> =
+  {
+    1: { face: '#f7f1e4', rim: '#d4af37', ink: '#1a1208', spot: '#2a5f9e' },
+    2: { face: '#f3d4ea', rim: '#b76e9a', ink: '#2a1020', spot: '#7a3a62' },
+    5: { face: '#c62828', rim: '#f5ebe0', ink: '#fff8f0', spot: '#f5ebe0' },
+    10: { face: '#1e6b4a', rim: '#f5ebe0', ink: '#fff8f0', spot: '#f5ebe0' },
+    25: { face: '#1f4f9c', rim: '#f5ebe0', ink: '#fff8f0', spot: '#f5ebe0' },
+    50: { face: '#f0a020', rim: '#2a1a08', ink: '#1a1208', spot: '#2a1a08' },
+    100: { face: '#141416', rim: '#d4af37', ink: '#f7e7a1', spot: '#d4af37' },
+    500: { face: '#5b2d91', rim: '#e0b93c', ink: '#fff8f0', spot: '#e0b93c' },
+  }
 
 export const CHIP_DENOMS = [500, 100, 50, 25, 10, 5, 2, 1] as const
 
@@ -56,13 +57,13 @@ export function CasinoChip({
     CHIP_DENOMS.find((d) => d <= value) ??
     (value > 0 ? CHIP_DENOMS[CHIP_DENOMS.length - 1] : 5)
   const palette = CHIP_VALUE_COLORS[nearest] ?? CHIP_VALUE_COLORS[5]
-  // Les skins brass/neon imposent leur palette via CSS — ne pas écraser en inline.
   const colorVars =
     skin === 'classic' || !skin
       ? ({
           '--chip-face': palette.face,
           '--chip-rim': palette.rim,
           '--chip-ink': palette.ink,
+          '--chip-spot': palette.spot,
         } as CSSProperties)
       : undefined
   return (
@@ -73,6 +74,7 @@ export function CasinoChip({
       title={title ?? `${value}`}
       aria-hidden={!title}
     >
+      <span className={styles.edge} aria-hidden />
       <span className={styles.inner}>
         {mark ? <b className={styles.mark}>{mark}</b> : <b className={styles.val}>{value}</b>}
       </span>
@@ -86,6 +88,7 @@ interface ChipStackProps {
   playerInitial: string
   skin?: ChipSkinId
   size?: 'sm' | 'md' | 'lg'
+  unit?: string
 }
 
 export function ChipStack({
@@ -94,6 +97,7 @@ export function ChipStack({
   playerInitial,
   skin = 'classic',
   size = 'md',
+  unit = 'GAG$',
 }: ChipStackProps) {
   const parts = breakIntoChips(amount)
   const flat: number[] = []
@@ -102,7 +106,7 @@ export function ChipStack({
   }
   if (flat.length === 0) return null
   return (
-    <span className={styles.stack} title={`${playerName} : ${amount} GAG$`}>
+    <span className={styles.stack} title={`${playerName} : ${amount} ${unit}`}>
       {flat.map((v, i) => (
         <CasinoChip
           key={`${v}-${i}`}

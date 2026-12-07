@@ -28,5 +28,7 @@ alwaysApply: true
 
 ## Blackjack TV
 - Après un split : enchaîner **toutes** les mains du siège (main 2, 3…) avant le joueur suivant — ne jamais sauter une main non `done`.
-- Donne visuelle : joueur d’abord, croupier ensuite ; animations carte (vol + flip 3D) assez lentes pour être lisibles à la TV.
+- Donne : **croupier d’abord** (ouverte + trouée), puis le joueur après révélation ; anim vol + flip 3D lentes (TV).
+- BJ naturel : overlay « BLACKJACK » + tournée générale (non-BJ boivent la mise) ; ne pas auto-skip l’anim.
+- Compteur perso = solde − mise sur table (comme un vrai casino).
 - Split / >2 cartes : superposer les cartes (overlap) pour qu’elles restent visibles sans scroll.

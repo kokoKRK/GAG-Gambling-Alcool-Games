@@ -52,9 +52,16 @@ export interface BlackjackTable {
 export interface BlackjackResult {
   playerId: string
   handIndex: number
+  /** Mise de la main (utile pour tournée générale). */
+  bet: number
   delta: number
   outcome: 'win' | 'lose' | 'push' | 'blackjack'
   sips: number
+}
+
+/** Blackjack naturel : 2 cartes, total 21, hors split. */
+export function isNaturalBlackjack(hand: BlackjackHand): boolean {
+  return !hand.fromSplit && hand.cards.length === 2 && handValue(hand.cards).total === 21
 }
 
 export type BlackjackAction = 'hit' | 'stand' | 'double' | 'split'
@@ -292,14 +299,8 @@ export function dealInitial(table: BlackjackTable, random: RandomFn = Math.rando
     hands: s.bet > 0 ? [newHand(s.bet)] : [],
   }))
 
-  // Joueur d'abord, puis croupier (suspense + ordre TV)
+  // Croupier d'abord (ouverte + trouée), puis le 1er joueur — anim UI suit cet ordre
   const first = seats.findIndex((s) => s.bet > 0)
-  if (first >= 0) {
-    const dealt = dealTwoToHand(seats[first].hands[0], deck, table.shoeDecks, random)
-    deck = dealt.deck
-    if (dealt.reshuffled) reshuffled = true
-  }
-
   const dealer: Card[] = []
   const pull = () => {
     const d = drawOne(deck, table.shoeDecks, random)
@@ -309,7 +310,15 @@ export function dealInitial(table: BlackjackTable, random: RandomFn = Math.rando
   }
   if (first >= 0) dealer.push(pull(), pull())
 
+  if (first >= 0) {
+    const dealt = dealTwoToHand(seats[first].hands[0], deck, table.shoeDecks, random)
+    deck = dealt.deck
+    if (dealt.reshuffled) reshuffled = true
+  }
+
   const anyBet = seats.some((s) => s.bet > 0)
+  const firstHand = first >= 0 ? seats[first].hands[0] : undefined
+  const natural = firstHand ? isNaturalBlackjack(firstHand) : false
   const base: BlackjackTable = {
     ...table,
     deck,
@@ -318,12 +327,16 @@ export function dealInitial(table: BlackjackTable, random: RandomFn = Math.rando
     dealer,
     activeSeat: Math.max(0, first),
     phase: anyBet ? 'playing' : 'settled',
-    message: reshuffled ? 'Sabot remélangé — à vous de jouer' : 'À vous de jouer',
+    message: natural
+      ? 'BLACKJACK !'
+      : reshuffled
+        ? 'Sabot remélangé — à vous de jouer'
+        : 'À vous de jouer',
     results: [],
   }
   if (!anyBet) return base
-  // Si le 1er a déjà 21, enchaîner ; sinon rester sur sa main (déjà servie)
-  if (seats[first]?.hands[0]?.done) {
+  // BJ naturel : l’UI joue l’anim puis advancePlay — ne pas sauter la célébration
+  if (firstHand?.done && !natural) {
     return advance({ ...base, activeSeat: first }, '21 !', random)
   }
   return base
@@ -558,6 +571,7 @@ export function settleRound(
       results.push({
         playerId: seat.playerId,
         handIndex,
+        bet: hand.bet,
         delta,
         outcome,
         sips: delta < 0 ? chipsToSips(-delta, chipsPerSip) : 0,
