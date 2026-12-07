@@ -12,8 +12,9 @@ alwaysApply: true
 
 ## Produit
 - GAG = soirée casino + alcool, **18+**, **aucun argent réel**, monnaie **GAG$**.
-- Deux modes : salon **online** (Supabase, 1 compte / appareil) et **Mode TV** (`?tv=1`, 1 écran, télécommande D-pad, sièges canapé).
-- Ne réintroduis pas le vieux lobby local hors Mode TV ; online reste le flux multi-appareils.
+- **TV-only** : jouable uniquement sur télé (Google TV / UA TV / `?tv=1`). Phone/PC → `TvOnlyGate`.
+- Bypass dév : `localhost`, `10.0.2.2` (émulateur), ou `?dev=1`.
+- Flux : AgeGate → Salon TV (`tv-party`) → tables. Pas de boutique / auth / salon online sur le chemin TV.
 
 ## Qualité avant push
 - `npm test` + `npm run build` sur changements non triviaux.
