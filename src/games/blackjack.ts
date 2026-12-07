@@ -165,6 +165,7 @@ export function placeBets(table: BlackjackTable, bets: Record<string, number>): 
 
 /** Termine automatiquement une main qui ne peut plus (ou n'a plus intérêt à) jouer. */
 function finalizeHand(hand: BlackjackHand): void {
+  if (hand.cards.length === 0) return
   const { total } = handValue(hand.cards)
   if (total > 21) {
     hand.busted = true
@@ -174,26 +175,76 @@ function finalizeHand(hand: BlackjackHand): void {
   }
 }
 
+/** Distribue 2 cartes à une main encore vide (donne séquentielle joueur par joueur). */
+function dealTwoToHand(
+  hand: BlackjackHand,
+  deck: Card[],
+  shoeDecks: number,
+  random: RandomFn,
+): { deck: Card[]; reshuffled: boolean } {
+  let source = deck
+  let reshuffled = false
+  while (hand.cards.length < 2) {
+    const d = drawOne(source, shoeDecks, random)
+    source = d.deck
+    if (d.reshuffled) reshuffled = true
+    hand.cards.push(d.card)
+  }
+  finalizeHand(hand)
+  return { deck: source, reshuffled }
+}
+
 /**
  * Trouve la prochaine main à jouer à partir du joueur actif (inclus), sinon passe au croupier.
+ * Les cartes d'un joueur ne sont tirées que lorsqu'arrive son tour.
  */
-function advance(table: BlackjackTable, message: string): BlackjackTable {
+function advance(
+  table: BlackjackTable,
+  message: string,
+  random: RandomFn = Math.random,
+): BlackjackTable {
   for (let s = table.activeSeat; s < table.seats.length; s += 1) {
     const seat = table.seats[s]
     if (seat.bet <= 0) continue
     const h = seat.hands.findIndex((x) => !x.done)
     if (h === -1) continue
-    const seats =
-      seat.activeHand === h
-        ? table.seats
-        : table.seats.map((x, i) => (i === s ? { ...x, activeHand: h } : x))
     const changedSeat = s !== table.activeSeat
-    return {
+
+    const seats = table.seats.map((x, i) =>
+      i === s
+        ? {
+            ...x,
+            activeHand: h,
+            hands: x.hands.map((hand) => ({ ...hand, cards: [...hand.cards] })),
+          }
+        : x,
+    )
+
+    let deck = table.deck
+    let reshuffled = table.reshuffled
+    const hand = seats[s].hands[h]
+    const justDealt = hand.cards.length === 0
+    if (justDealt) {
+      const dealt = dealTwoToHand(hand, [...deck], table.shoeDecks, random)
+      deck = dealt.deck
+      reshuffled = reshuffled || dealt.reshuffled
+    }
+
+    const next: BlackjackTable = {
       ...table,
+      deck,
+      reshuffled,
       seats,
       activeSeat: s,
-      message: changedSeat ? 'Prochain joueur' : message,
+      phase: 'playing',
+      message: justDealt && changedSeat ? 'Prochain joueur — cartes distribuées' : message,
     }
+
+    // 21 naturel / auto-done : enchaîner sans action
+    if (hand.done) {
+      return advance({ ...next, activeSeat: s }, hand.busted ? 'Bust !' : '21 !', random)
+    }
+    return next
   }
   return { ...table, phase: 'dealer', message: 'Le croupier joue' }
 }
@@ -221,16 +272,8 @@ export function dealInitial(table: BlackjackTable, random: RandomFn = Math.rando
     return d.card
   }
 
-  for (let round = 0; round < 2; round += 1) {
-    for (const seat of seats) {
-      if (seat.bet > 0) seat.hands[0].cards.push(pull())
-    }
-    dealer.push(pull())
-  }
-
-  for (const seat of seats) {
-    for (const hand of seat.hands) finalizeHand(hand)
-  }
+  // Croupier d'abord (ouverte + trouée), puis le 1er joueur sera servi dans advance
+  dealer.push(pull(), pull())
 
   const anyBet = seats.some((s) => s.bet > 0)
   const base: BlackjackTable = {
@@ -244,7 +287,7 @@ export function dealInitial(table: BlackjackTable, random: RandomFn = Math.rando
     message: reshuffled ? 'Sabot remélangé — à vous de jouer' : 'À vous de jouer',
     results: [],
   }
-  return anyBet ? advance(base, base.message) : base
+  return anyBet ? advance(base, base.message, random) : base
 }
 
 // ---------------------------------------------------------------------------

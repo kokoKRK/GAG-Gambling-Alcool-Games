@@ -56,6 +56,7 @@ export function BlackjackTable() {
   )
   /** -1 = résultats / attente ; 0…n-1 = joueur qui mise ; n = toutes validées. */
   const [betStep, setBetStep] = useState(0)
+  const [leaveConfirm, setLeaveConfirm] = useState(false)
   const settledKey = useRef<string | null>(null)
   const shoeRef = useRef<HTMLDivElement>(null)
 
@@ -294,51 +295,63 @@ export function BlackjackTable() {
           ? 'Le croupier joue'
           : 'Manche terminée'
 
-  // Ordre online : P1, P2… Dealer↑, P1, P2… Dealer↓, puis hits.
-  const dealtSeats = table.seats
-    .map((s, i) => ({ s, i }))
-    .filter(({ s }) => s.bet > 0 || s.hands.some((h) => h.cards.length > 0))
-  const nDealt = Math.max(1, dealtSeats.length)
-  const seatPos = (seatIndex: number) => {
-    const p = dealtSeats.findIndex(({ i }) => i === seatIndex)
-    return p >= 0 ? p : 0
-  }
-  const dealIdxPlayer = (seatIndex: number, handIndex: number, cardIndex: number) => {
-    const pos = seatPos(seatIndex)
-    if (handIndex === 0 && cardIndex < 2) {
-      return cardIndex === 0 ? pos : nDealt + 1 + pos
-    }
-    return 2 * nDealt + 2 + seatIndex * 8 + handIndex * 4 + cardIndex
-  }
-  const dealIdxDealer = (cardIndex: number) => {
-    if (cardIndex === 0) return nDealt
-    if (cardIndex === 1) return 2 * nDealt + 1
-    return 2 * nDealt + 2 + cardIndex
-  }
+  const dealIdxPlayer = (_seatIndex: number, handIndex: number, cardIndex: number) =>
+    handIndex * 4 + cardIndex
+  const dealIdxDealer = (cardIndex: number) => cardIndex
 
   return (
-    <div className={styles.wrap}>
-      <div className={styles.top}>
+    <div className={`${styles.wrap} ${bjStyles.immersiveWrap}`}>
+      {!leaveConfirm && (
         <button
           type="button"
-          className={styles.link}
+          className={bjStyles.srBack}
           data-tv-back
-          onClick={() => setScreen(isTvMode() ? 'tv-party' : 'online')}
-        >
-          ← Salon
-        </button>
-        {!isTvMode() && (
-          <p className={styles.hint}>
-            Mises et gains en GAG$ · sabot de {SHOE_DECKS} jeux · split jusqu’à {MAX_HANDS} mains
-          </p>
-        )}
-      </div>
-      {!isTvMode() && <PlayerRail />}
-      {table.phase === 'playing' && (
-        <TurnBanner name={activePlayer?.name} hint="Passe la télécommande" />
+          aria-label="Retour salon"
+          onClick={() => {
+            if (isTvMode()) setLeaveConfirm(true)
+            else setScreen('online')
+          }}
+        />
       )}
-      {bettingOpen && bettor && (
-        <TurnBanner name={bettor.name} hint="À toi de miser — jetons puis Valider" />
+
+      {leaveConfirm && (
+        <div className={bjStyles.leaveModal} role="alertdialog" aria-labelledby="leave-title">
+          <p id="leave-title" className={bjStyles.leaveTitle}>
+            Retourner au salon TV ?
+          </p>
+          <p className={bjStyles.leaveLead}>La manche en cours sera abandonnée.</p>
+          <div className={bjStyles.leaveActions}>
+            <button
+              type="button"
+              data-tv-back
+              autoFocus
+              onClick={() => setLeaveConfirm(false)}
+            >
+              Non, rester
+            </button>
+            <button type="button" className={bjStyles.deal} onClick={() => setScreen('tv-party')}>
+              Oui, quitter
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isTvMode() && (
+        <>
+          <div className={styles.top}>
+            <button type="button" className={styles.link} onClick={() => setScreen('online')}>
+              ← Salon
+            </button>
+            <p className={styles.hint}>
+              Mises et gains en GAG$ · sabot de {SHOE_DECKS} jeux · split jusqu’à {MAX_HANDS} mains
+            </p>
+          </div>
+          <PlayerRail />
+          {table.phase === 'playing' && <TurnBanner name={activePlayer?.name} />}
+          {bettingOpen && bettor && (
+            <TurnBanner name={bettor.name} hint="À toi de miser — jetons puis Valider" />
+          )}
+        </>
       )}
 
       <section className={bjStyles.table} aria-labelledby="blackjack-title">
@@ -438,28 +451,34 @@ export function BlackjackTable() {
                       {seat.hands.map((hand, handIndex) => {
                         const hv = handValue(hand.cards)
                         const current = playActive && handIndex === seat.activeHand
+                        const waitingCards =
+                          table.phase === 'playing' && hand.cards.length === 0 && seat.bet > 0
                         return (
                           <div
                             key={handIndex}
                             className={`${bjStyles.hand} ${current && seat.hands.length > 1 ? bjStyles.handActive : ''}`}
                           >
-                            {seat.hands.length > 1 && (
+                            {seat.hands.length > 1 && hand.cards.length > 0 && (
                               <span className={bjStyles.handLabel}>
                                 Main {handIndex + 1}/{seat.hands.length}
                               </span>
                             )}
-                            <div className={`${styles.cards} ${bjStyles.playerCards}`}>
-                              {hand.cards.map((c, i) => (
-                                <DealtCard
-                                  key={`${seat.playerId}-${handIndex}-${i}-${c.rank}${c.suit}`}
-                                  card={c}
-                                  small
-                                  skin={skin}
-                                  dealIndex={dealIdxPlayer(seatIndex, handIndex, i)}
-                                  shoeRef={shoeRef}
-                                />
-                              ))}
-                            </div>
+                            {waitingCards ? (
+                              <p className={bjStyles.waiting}>En attente de tour</p>
+                            ) : (
+                              <div className={`${styles.cards} ${bjStyles.playerCards}`}>
+                                {hand.cards.map((c, i) => (
+                                  <DealtCard
+                                    key={`${seat.playerId}-${handIndex}-${i}-${c.rank}${c.suit}`}
+                                    card={c}
+                                    small
+                                    skin={skin}
+                                    dealIndex={dealIdxPlayer(seatIndex, handIndex, i)}
+                                    shoeRef={shoeRef}
+                                  />
+                                ))}
+                              </div>
+                            )}
                             {hand.cards.length > 0 && !bettingOpen && (
                               <div className={bjStyles.handMeta}>
                                 <span className={hand.busted ? bjStyles.bust : bjStyles.total}>

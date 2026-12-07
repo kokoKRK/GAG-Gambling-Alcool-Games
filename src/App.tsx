@@ -64,30 +64,34 @@ export default function App() {
     )
   }
 
+  const immersiveTable = screen === 'table'
+
   return (
-    <div className={styles.casinoRoot}>
+    <div className={`${styles.casinoRoot} ${immersiveTable ? styles.immersive : ''}`}>
       <a className={styles.skip} href="#main">
         Aller au contenu
       </a>
       <div className={styles.shell}>
-        <header className={styles.bar}>
-          <button type="button" className={styles.logo} onClick={() => setScreen('tv-party')}>
-            GAG
-          </button>
-          <span className={styles.tag}>18+</span>
-          <span className={styles.wallet} title="Mode télé">
-            <span className={styles.walletName}>Mode TV</span>
-            <span className={styles.walletBal}>
-              {players.length} joueur{players.length > 1 ? 's' : ''}
-            </span>
-          </span>
-          <nav className={styles.nav} aria-label="Principal">
-            <MuteToggle />
-            <button type="button" onClick={() => setScreen('tv-party')}>
-              Salon TV
+        {!immersiveTable && (
+          <header className={styles.bar}>
+            <button type="button" className={styles.logo} onClick={() => setScreen('tv-party')}>
+              GAG
             </button>
-          </nav>
-        </header>
+            <span className={styles.tag}>18+</span>
+            <span className={styles.wallet} title="Mode télé">
+              <span className={styles.walletName}>Mode TV</span>
+              <span className={styles.walletBal}>
+                {players.length} joueur{players.length > 1 ? 's' : ''}
+              </span>
+            </span>
+            <nav className={styles.nav} aria-label="Principal">
+              <MuteToggle />
+              <button type="button" onClick={() => setScreen('tv-party')}>
+                Salon TV
+              </button>
+            </nav>
+          </header>
+        )}
         <main id="main" className={styles.main}>
           {(screen === 'tv-party' || screen === 'home') && <TvParty />}
           {screen === 'table' && activeGame === 'blackjack' && <BlackjackTable />}
@@ -96,9 +100,11 @@ export default function App() {
         </main>
       </div>
       <SipToast />
-      <footer className={styles.footer}>
-        GAG TV — passe la télécommande à chaque tour · 18+ · aucun argent réel
-      </footer>
+      {!immersiveTable && (
+        <footer className={styles.footer}>
+          GAG TV — passe la télécommande à chaque tour · 18+ · aucun argent réel
+        </footer>
+      )}
     </div>
   )
 }

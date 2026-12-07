@@ -54,8 +54,15 @@ describe('blackjack', () => {
     table = placeBets(table, { a: 25, b: 25 })
     table = dealInitial(table, rng)
     expect(table.phase).toBe('playing')
+    // Donne séquentielle : seul le 1er joueur a des cartes au départ
+    expect(table.seats[0].hands[0].cards.length).toBe(2)
+    expect(table.seats[1].hands[0].cards.length).toBe(0)
+    expect(table.dealer).toHaveLength(2)
     table = playerStand(table)
-    if (table.phase === 'playing') table = playerStand(table)
+    if (table.phase === 'playing') {
+      expect(table.seats[1].hands[0].cards.length).toBe(2)
+      table = playerStand(table)
+    }
     if (table.phase === 'dealer') table = resolveDealer(table, rng)
     expect(['settled', 'dealer', 'playing']).toContain(table.phase)
   })
