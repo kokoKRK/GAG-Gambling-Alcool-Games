@@ -124,6 +124,10 @@
   letter-spacing: -0.06em;
   font-variant-numeric: lining-nums;
 }
+.wide b {
+  font-size: calc(var(--w) * 0.4);
+  letter-spacing: -0.08em;
+}
 .center i {
   font-style: normal;
   font-size: calc(var(--w) * 0.3);

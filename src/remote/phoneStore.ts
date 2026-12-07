@@ -5,7 +5,7 @@
 import { create } from 'zustand'
 import { deriveSharedKey, generateKeyPair, open, seal, type KeyPairJwk } from './crypto'
 import { openLink, type Link, type LinkStatus } from './link'
-import { cleanName, type LinkMessage, type PhoneEnvelope } from './protocol'
+import { cleanName, type LinkMessage, type PhoneEnvelope, type PhoneInbox } from './protocol'
 
 /** Identité par onglet (sessionStorage) : survit au rechargement, et deux onglets = deux joueurs. */
 const STORAGE_KEY = 'gag-phone-v1'
@@ -28,6 +28,9 @@ interface PhoneState {
   name: string
   error: string | null
   envelope: PhoneEnvelope | null
+  /** Pop-up « X te fait boire N gorgées », jusqu'à ce qu'on la ferme. */
+  received: PhoneInbox | null
+  dismissReceived: () => void
   join: (code: string, name: string) => Promise<void>
   leave: () => void
   press: (actionId: string) => Promise<void>
@@ -99,11 +102,19 @@ async function onMessage(msg: LinkMessage) {
     const env = await open<PhoneEnvelope>(key, msg.iv, msg.ct)
     if (!env || typeof env.seq !== 'number' || !env.view) return
     if (env.seq <= lastSeq) return
-    const prev = usePhoneStore.getState().envelope?.view
+    const prevEnv = usePhoneStore.getState().envelope
+    const prev = prevEnv?.view
     const turnStarted = env.view.yourTurn && !prev?.yourTurn
     const celebrated = !!env.view.celebrate && env.view.celebrate !== prev?.celebrate
     lastSeq = env.seq
-    usePhoneStore.setState({ envelope: env, status: 'joined' })
+    // Pop-up seulement pour une gorgée reçue après l'arrivée (pas au rechargement).
+    const inbox = env.inbox
+    const gotSips = !!inbox && prevEnv !== null && inbox.id !== prevEnv.inbox?.id
+    usePhoneStore.setState(gotSips ? { envelope: env, status: 'joined', received: inbox } : { envelope: env, status: 'joined' })
+    if (gotSips) {
+      navigator.vibrate?.([300, 120, 300])
+      return
+    }
     // iOS Safari n'expose pas navigator.vibrate : le flash visuel prend le relais.
     if (celebrated) navigator.vibrate?.([90, 60, 90, 60, 400])
     else if (turnStarted) navigator.vibrate?.([220, 90, 220])
@@ -128,6 +139,8 @@ export const usePhoneStore = create<PhoneState>()((set) => {
     name: prev?.name ?? '',
     error: null,
     envelope: null,
+    received: null,
+    dismissReceived: () => set({ received: null }),
 
     join: async (rawCode, rawName) => {
       const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
@@ -172,7 +185,7 @@ export const usePhoneStore = create<PhoneState>()((set) => {
       link = null
       key = null
       stopTimers()
-      set({ status: 'idle', envelope: null, link: 'idle' })
+      set({ status: 'idle', envelope: null, received: null, link: 'idle' })
     },
 
     press: async (actionId) => {

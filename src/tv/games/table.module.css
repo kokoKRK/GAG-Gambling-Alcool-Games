@@ -395,10 +395,13 @@
 }
 .dots {
   position: absolute;
-  bottom: -0.35rem;
-  right: -0.2rem;
+  bottom: 0.15rem;
+  right: 0.15rem;
   display: flex;
-  gap: 1px;
+  align-items: flex-end;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 2;
 }
 .betDot {
   min-width: 1.15rem;
@@ -431,4 +434,28 @@
   font-weight: 800;
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Mises en jetons (poker) */
+.chipsLine {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.7rem;
+  min-height: 1.8rem;
+}
+.chipsLine small {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+}
+.pot {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  min-height: 2.6rem;
 }

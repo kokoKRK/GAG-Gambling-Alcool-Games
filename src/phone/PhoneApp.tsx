@@ -134,6 +134,7 @@ function Controller() {
 
       {view.yourTurn && <div key={view.title} className={styles.turnFlash} aria-hidden />}
       {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} />}
+      <ReceivedPopup />
 
       <h1 className={styles.viewTitle}>{view.title}</h1>
       {view.status && <p className={styles.status}>{view.status}</p>}
@@ -170,5 +171,27 @@ function Controller() {
         </button>
       </footer>
     </main>
+  )
+}
+
+/** « Léa te fait boire 2 gorgées ! » : s'affiche chez celui qui reçoit, jusqu'à ce qu'il valide. */
+function ReceivedPopup() {
+  const received = usePhoneStore((s) => s.received)
+  const dismiss = usePhoneStore((s) => s.dismissReceived)
+  if (!received) return null
+  return (
+    <div className={styles.popupBackdrop} role="alertdialog" aria-modal="true" aria-labelledby="received-title">
+      <div key={received.id} className={styles.popup} style={{ '--seat': received.color } as CSSProperties}>
+        <p className={styles.popupKicker}>Cadeau empoisonné</p>
+        <h2 id="received-title" className={styles.popupTitle}>
+          <span style={{ color: received.color }}>{received.from}</span> te fait boire
+        </h2>
+        <p className={`${styles.popupCount} num`}>{received.n}</p>
+        <p className={styles.popupUnit}>{received.n > 1 ? 'gorgées' : 'gorgée'}</p>
+        <button type="button" className="btn btn-primary" onClick={dismiss} autoFocus>
+          Santé !
+        </button>
+      </div>
+    </div>
   )
 }

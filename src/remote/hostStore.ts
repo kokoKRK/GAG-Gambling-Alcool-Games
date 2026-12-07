@@ -6,9 +6,11 @@
 import { create } from 'zustand'
 import { generateRoomCode } from '../core/roomCode'
 import { usePartyStore } from '../core/party'
+import type { SipEvent } from '../core/sips'
 import { deriveSharedKey, generateKeyPair, open, samePublicKey, seal, type KeyPairJwk } from './crypto'
 import { openLink, type Link, type LinkStatus } from './link'
 import {
+  type PhoneInbox,
   cleanName,
   GIVE_PREFIX,
   idleView,
@@ -160,6 +162,7 @@ async function pushViews(force = false) {
       mates: party.players.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name, color: p.color })),
       game: tableGame,
       view,
+      inbox: inboxFor(party.events, party.players, pid),
     }
     const json = JSON.stringify(body)
     if (!force && lastSent.get(pid) === json) continue
@@ -168,6 +171,21 @@ async function pushViews(force = false) {
     const sealed = await seal(key, envelope)
     send({ t: 'view', to: pid, ...sealed })
   }
+}
+
+/** Gorgées données à `pid` à la suite par le même joueur (regroupées si rapprochées). */
+export function inboxFor(events: SipEvent[], players: { id: string; name: string; color: string }[], pid: string): PhoneInbox | undefined {
+  const mine = events.filter((e): e is Extract<SipEvent, { kind: 'give' }> => e.kind === 'give' && e.to === pid)
+  const last = mine[mine.length - 1]
+  if (!last) return undefined
+  let n = 0
+  for (let i = mine.length - 1; i >= 0; i--) {
+    const e = mine[i]
+    if (e.pid !== last.pid || last.at - e.at > 8000) break
+    n += e.n
+  }
+  const giver = players.find((p) => p.id === last.pid)
+  return { id: last.id, from: giver?.name ?? '?', color: giver?.color ?? '#888', n }
 }
 
 async function onMessage(msg: LinkMessage) {

@@ -19,6 +19,7 @@ import {
 import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
 import { Celebration } from '../../ui/Celebration'
+import { ChipStack } from '../../ui/ChipStack'
 import { CARD_FLIP_MS, CARD_READY_MS, CardRow } from '../../ui/PlayingCard'
 import { hostId, nameOf, useSeated } from '../players'
 import styles from './table.module.css'
@@ -241,9 +242,7 @@ export function BlackjackTv() {
                       ) : c === 'pass' ? (
                         <span className="muted">passe</span>
                       ) : (
-                        <span key={c} className={`${styles.chip} ${styles.chipBig}`}>
-                          {c}
-                        </span>
+                        <ChipStack n={c} color={p.color} />
                       )}
                     </div>
                   </div>
@@ -275,7 +274,7 @@ export function BlackjackTv() {
                           />
                           <div className={styles.seatBet}>
                             <span className={styles.total}>{busy ? '…' : phase === 'settled' ? handValue(h.cards).total : totalLabel(h.cards)}</span>
-                            <span className={styles.chip}>{h.bet}</span>
+                            <ChipStack n={h.bet} size="sm" color={p?.color} />
                             {results[i] && (
                               <strong className={`${styles.outcome} ${styles[`out_${results[i].outcome}`]}`}>{OUTCOME_LABEL[results[i].outcome]}</strong>
                             )}

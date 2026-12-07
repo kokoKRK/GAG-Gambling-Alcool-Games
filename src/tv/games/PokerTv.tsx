@@ -17,6 +17,7 @@ import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
 import { CardRow } from '../../ui/PlayingCard'
 import { hostId, nameOf, useSeated } from '../players'
+import { ChipStack } from '../../ui/ChipStack'
 import styles from './table.module.css'
 
 const STREET: Record<string, string> = { preflop: 'Préflop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Abattage', settled: 'Fin de la main' }
@@ -147,9 +148,12 @@ export function PokerTv() {
     <div className={styles.layout}>
       <div className={`felt ${styles.table}`}>
         <div className={styles.dealer}>
-          <p className={styles.label}>
-            {table ? `${STREET[table.phase]} · Pot ${getPot(table) || result?.pots.reduce((s, p) => s + p.amount, 0) || 0}` : 'Texas Hold’em'}
-          </p>
+          <p className={styles.label}>{table ? STREET[table.phase] : 'Texas Hold’em'}</p>
+          {table && (
+            <div className={styles.pot}>
+              <ChipStack n={getPot(table) || result?.pots.reduce((s, p) => s + p.amount, 0) || 0} size="lg" label="Pot" />
+            </div>
+          )}
           <div className={styles.community}>
             {Array.from({ length: 5 }, (_, i) =>
               table?.community[i] ? <CardRow key={i} cards={[table.community[i]]} size="lg" baseDelay={i < 3 ? i * 650 : 0} /> : <div key={i} className={styles.cardSlot} />,
@@ -174,9 +178,24 @@ export function PokerTv() {
                   {table && i === table.dealerIndex && <span className={styles.button}>D</span>}
                 </p>
                 <CardRow cards={seat.hand} hiddenFrom={reveal ? undefined : 0} size="sm" />
-                <p className={styles.seatBet}>
-                  {seat.folded ? 'couché' : seat.allIn ? 'tapis !' : `mise ${seat.bet}`} · reste {seat.chips}
-                </p>
+                <div className={styles.chipsLine}>
+                  {seat.folded ? (
+                    <span className="muted">couché</span>
+                  ) : (
+                    <>
+                      <small>
+                        <ChipStack n={seat.chips} size="xs" color="#6f8a9c" label={`Reste ${seat.chips}`} />
+                        tapis
+                      </small>
+                      {seat.bet > 0 && (
+                        <small>
+                          <ChipStack n={seat.bet} size="sm" color={p?.color} label={`Mise ${seat.bet}`} />
+                          {seat.allIn ? 'tapis !' : 'mise'}
+                        </small>
+                      )}
+                    </>
+                  )}
+                </div>
                 {res && !inHand && (
                   <p className={styles.seatBet}>
                     {res.evaluation && <span>{HAND_LABELS_FR[res.evaluation.category]} · </span>}

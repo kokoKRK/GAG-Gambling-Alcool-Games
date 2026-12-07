@@ -46,7 +46,7 @@ export function PlayingCard({ card, hidden, delay = 0, size = 'md', dim }: Props
                 <b>{card.rank}</b>
                 {card.suit}
               </span>
-              <span className={styles.center}>
+              <span className={`${styles.center} ${card.rank.length > 1 ? styles.wide : ''}`}>
                 <b>{card.rank}</b>
                 <i>{card.suit}</i>
               </span>

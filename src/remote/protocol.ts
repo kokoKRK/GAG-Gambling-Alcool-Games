@@ -59,6 +59,16 @@ export interface PhoneEnvelope {
   mates: PhoneMate[]
   game: string | null
   view: PhoneView
+  /** Dernières gorgées reçues d'un autre joueur (pop-up sur le téléphone). */
+  inbox?: PhoneInbox
+}
+
+export interface PhoneInbox {
+  /** Identifiant croissant : une nouvelle valeur = une nouvelle pop-up. */
+  id: number
+  from: string
+  color: string
+  n: number
 }
 
 /** Préfixe des actions « donner une gorgée à … », gérées par la TV hors des tables. */

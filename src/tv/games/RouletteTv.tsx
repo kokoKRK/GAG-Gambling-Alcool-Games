@@ -18,6 +18,7 @@ import {
 import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
 import { hostId, nameOf, useSeated } from '../players'
+import { ChipStack } from '../../ui/ChipStack'
 import styles from './table.module.css'
 
 type Phase = 'betting' | 'spinning' | 'result'
@@ -190,9 +191,14 @@ export function RouletteTv() {
     bets
       .filter((b) => betKey(b.bet) === betKey(bet))
       .map((b) => (
-        <span key={b.pid} className={styles.betDot} style={{ background: players.find((p) => p.id === b.pid)?.color }}>
-          {b.stake}
-        </span>
+        <ChipStack
+          key={b.pid}
+          n={b.stake}
+          size="xs"
+          
+          color={players.find((p) => p.id === b.pid)?.color}
+          label={`${nameOf(players, b.pid)} : ${b.stake}`}
+        />
       ))
 
   return (
@@ -258,7 +264,7 @@ export function RouletteTv() {
             <ul className={styles.results}>
               {players.map((p) => (
                 <li key={p.id} className={p.online ? '' : styles.offline}>
-                  <strong>{p.name}</strong> {staked(p.id) > 0 ? `🍺 ${staked(p.id)}` : <span className="muted">—</span>} {ready[p.id] ? '✓' : ''}
+                  <strong>{p.name}</strong> {staked(p.id) > 0 ? <ChipStack n={staked(p.id)} size="sm" color={p.color} /> : <span className="muted">—</span>} {ready[p.id] ? '✓' : ''}
                 </li>
               ))}
             </ul>
