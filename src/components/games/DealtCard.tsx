@@ -18,11 +18,17 @@ interface Props {
   shoeRef: RefObject<HTMLElement | null>
 }
 
-const PACE = {
+export const DEAL_PACE = {
   fast: { stagger: 110, flip: 420 },
   normal: { stagger: 180, flip: 700 },
   slow: { stagger: 420, flip: 1100 },
 } as const
+
+/** Délai jusqu’au retournement face visible (ms). */
+export function dealRevealMs(dealIndex: number, pace: DealPace = 'fast'): number {
+  const p = DEAL_PACE[pace]
+  return dealIndex * p.stagger + p.flip
+}
 
 /**
  * Carte qui part du sabot face cachée, puis se retourne (suspense à la online).
@@ -39,7 +45,7 @@ export function DealtCard({
   const ref = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState<{ x: number; y: number } | null>(null)
   const [faceUp, setFaceUp] = useState(false)
-  const { stagger, flip } = PACE[pace]
+  const { stagger, flip } = DEAL_PACE[pace]
 
   useLayoutEffect(() => {
     const el = ref.current

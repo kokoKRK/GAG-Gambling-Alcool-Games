@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeHandOf,
+  advancePlay,
   canDouble,
   canSplit,
   createShoe,
@@ -215,7 +216,7 @@ describe('blackjack split', () => {
     expect(table.seats[0].hands[0].cards).toHaveLength(2)
   })
 
-  it('double après split (1 carte) puis passe à la main suivante', () => {
+  it('double après split (1 carte) : main close, UI avance ensuite', () => {
     let table = playing([[hand(['8', '8'], 10)]], ['3', '2', '10'])
     table = playerSplit(table)
     expect(canDouble(table)).toBe(true)
@@ -224,11 +225,36 @@ describe('blackjack split', () => {
     expect(first.doubled).toBe(true)
     expect(first.bet).toBe(20)
     expect(first.done).toBe(true)
+    // Pas d’advance auto : on reste sur la main doublée pour voir la carte
+    expect(table.seats[0].activeHand).toBe(0)
+    expect(table.phase).toBe('playing')
+    table = advancePlay(table, 'Double')
     expect(table.seats[0].activeHand).toBe(1)
 
     let aces = playing([[hand(['A', 'A'], 10)]], ['4', '5'])
     aces = playerSplit(aces)
     expect(canDouble(aces)).toBe(false)
+  })
+
+  it('3 mains après re-split : on joue bien la 3ᵉ avant le joueur suivant', () => {
+    let table = playing([[hand(['8', '8'], 10)], [hand(['9', '7'], 10)]], ['8', '3', '2', '4', '5'])
+    table = playerSplit(table) // [8]|[8]
+    table = playerHit(table) // [8,8]|[8]
+    table = playerSplit(table) // 3 mains
+    expect(table.seats[0].hands).toHaveLength(3)
+    expect(table.seats[0].activeHand).toBe(0)
+    table = playerStand(table)
+    expect(table.activeSeat).toBe(0)
+    expect(table.seats[0].activeHand).toBe(1)
+    table = playerDouble(table)
+    expect(table.seats[0].hands[1].done).toBe(true)
+    expect(table.seats[0].activeHand).toBe(1)
+    table = advancePlay(table, 'Double')
+    expect(table.activeSeat).toBe(0)
+    expect(table.seats[0].activeHand).toBe(2)
+    expect(table.seats[0].hands[2].done).toBe(false)
+    table = playerStand(table)
+    expect(table.activeSeat).toBe(1)
   })
 
   it('enchaîne les mains d’un joueur avant de passer au suivant', () => {

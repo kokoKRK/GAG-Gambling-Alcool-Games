@@ -29,8 +29,9 @@ alwaysApply: true
 ## Blackjack TV
 - Après un split : enchaîner **toutes** les mains du siège (main 2, 3…) avant le joueur suivant — ne jamais sauter une main non `done`.
 - Donne : **croupier d’abord** (ouverte + trouée), puis le joueur après révélation.
-- Cadence cartes : joueurs **rapides** ; croupier en fin de manche **lent** (suspense) + **≥2 s** après le dernier joueur avant de révéler.
-- BJ naturel : overlay « BLACKJACK » + tournée générale (non-BJ boivent la mise) ; ne pas auto-skip l’anim.
-- Fin de manche TV : **récap gorgées stable** (pas de toasts qui disparaissent).
-- Compteur perso = solde − mise sur table (comme un vrai casino).
-- Split / >2 cartes : superposer les cartes (overlap) pour qu’elles restent visibles sans scroll.
+- Cadence cartes : joueurs **rapides** ; croupier en fin **lent** ; **≥2 s** après dernier joueur ; **≥2 s** quand le croupier a fini (voir le résultat).
+- Score main : n’afficher / maj **qu’après** le flip de la carte (anti-spoil).
+- Double / fin de main : temporiser avant d’activer la main suivante (sinon skip visuel du split).
+- Split : cascade **solitaire** (vertical) ; jusqu’à 4 mains côte à côte sans overlap de labels.
+- BJ naturel : overlay « BLACKJACK » + tournée générale ; Fin de manche TV : **récap gorgées stable**.
+- Compteur perso = solde − mise sur table.

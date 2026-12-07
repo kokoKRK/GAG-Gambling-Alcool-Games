@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+﻿import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   activeHandOf,
   advancePlay,
@@ -8,7 +8,6 @@ import {
   dealInitial,
   dealerDrawOne,
   dealerShouldHit,
-  handValue,
   isNaturalBlackjack,
   MAX_HANDS,
   placeBets,
@@ -34,6 +33,7 @@ import { playDeal, playWin } from '../../lib/sound'
 import { useMatchSync } from '../../lib/useMatchSync'
 import { blackjackMatchPhase, parseBlackjackSync } from '../../lib/matchSync'
 import { DealtCard } from './DealtCard'
+import { HandTotal } from './HandTotal'
 import { BlackjackFanfare } from './BlackjackFanfare'
 import styles from './TableShared.module.css'
 import bjStyles from './BlackjackTable.module.css'
@@ -42,8 +42,10 @@ const CHIP_PICK_DEFAULT = [5, 10, 25, 50, 100] as const
 const SUSPENSE_MS = 2000
 /** Pause après le dernier joueur avant le croupier (voir la dernière carte). */
 const AFTER_LAST_PLAYER_MS = 2000
-const DEALER_HOLE_FLIP_MS = 1400
+const DEALER_HOLE_FLIP_MS = 1200
 const DEALER_HIT_GAP_MS = 1100
+/** Pause une fois le croupier terminé, pour bien voir le résultat. */
+const AFTER_DEALER_DONE_MS = 2000
 const BJ_FANFARE_MS = 3200
 
 type DrinkRecapLine = { playerId: string; name: string; sips: number }
@@ -120,7 +122,6 @@ export function BlackjackTable() {
   const activeSeat = table.seats[table.activeSeat]
   const activePlayer = players.find((p) => p.id === activeSeat?.playerId)
   const activeHand = activeHandOf(table)
-  const dealerScore = useMemo(() => handValue(table.dealer), [table.dealer])
   const tableSkin = activePlayer?.activeSkin ?? players[0]?.activeSkin ?? 'felt-classic'
   const remaining = shoeCount(table)
 
@@ -225,7 +226,7 @@ export function BlackjackTable() {
     publish(next, betDraft, true)
   }
 
-  /** Séquence croupier : pause → flip trouée → tires lents → règlement. */
+  /** Séquence croupier : pause → flip trouée → tires → 2 s pour voir → règlement. */
   function beginDealerSequence(pauseMs = AFTER_LAST_PLAYER_MS) {
     const gen = ++dealerGen.current
     setHoleRevealed(false)
@@ -244,10 +245,11 @@ export function BlackjackTable() {
             window.setTimeout(hitNext, DEALER_HIT_GAP_MS)
             return
           }
+          // Croupier fini : laisser voir le jeu avant le récap
           window.setTimeout(() => {
             if (gen !== dealerGen.current) return
             commitTable(settleRound(tableRef.current))
-          }, 700)
+          }, AFTER_DEALER_DONE_MS)
         }
         hitNext()
       }, DEALER_HOLE_FLIP_MS)
@@ -261,10 +263,15 @@ export function BlackjackTable() {
     let next = action(current)
     if (next === current) return
 
+    const handDone =
+      next.phase === 'playing' &&
+      Boolean(next.seats[next.activeSeat]?.hands[next.seats[next.activeSeat].activeHand]?.done)
     const needsSuspense =
       next.message === 'Bust !' ||
       next.message === 'Double bust' ||
-      next.message === '21 !'
+      next.message === '21 !' ||
+      next.message.startsWith('Double') ||
+      (handDone && next.message !== 'BLACKJACK !')
 
     if (needsSuspense && next.phase === 'playing') {
       commitTable(next)
@@ -273,10 +280,13 @@ export function BlackjackTable() {
         suspenseTimer.current = null
         const adv = advancePlay(
           tableRef.current,
-          next.message === 'Bust !' || next.message === 'Double bust' ? 'Bust !' : '21 !',
+          next.message === 'Bust !' || next.message === 'Double bust'
+            ? 'Bust !'
+            : next.message.startsWith('Double')
+              ? 'Double'
+              : '21 !',
         )
         commitTable(adv)
-        // Déjà 2 s de suspense bust/21 : courte pause avant le croupier
         if (adv.phase === 'dealer') beginDealerSequence(400)
       }, SUSPENSE_MS)
       return
@@ -564,8 +574,14 @@ export function BlackjackTable() {
               <div className={`${styles.handBlock} ${bjStyles.dealerArea}`}>
                 <h2 className={bjStyles.dealerTitle}>
                   Croupier{' '}
-                  {table.phase !== 'betting' && table.phase !== 'playing' ? (
-                    <span className={bjStyles.score}>{dealerScore.total}</span>
+                  {table.phase !== 'betting' &&
+                  table.phase !== 'playing' &&
+                  holeRevealed ? (
+                    <HandTotal
+                      cards={table.dealer}
+                      lastDealIndex={0}
+                      pace={table.dealer.length > 2 ? 'slow' : 'normal'}
+                    />
                   ) : null}
                 </h2>
                 <div className={`${styles.cards} ${bjStyles.dealerCards}`}>
@@ -573,10 +589,8 @@ export function BlackjackTable() {
                     const holeHidden =
                       i === 1 &&
                       (table.phase === 'playing' || (table.phase === 'dealer' && !holeRevealed))
-                    const dealerPace =
-                      i >= 2 || (i === 1 && table.phase !== 'playing' && table.phase !== 'betting')
-                        ? 'slow'
-                        : 'normal'
+                    // Ne pas ré-animer l’upcard ; seules les nouvelles cartes sont lentes
+                    const dealerPace = i >= 2 ? 'slow' : 'normal'
                     return (
                       <DealtCard
                         key={`d-${i}-${c.rank}${c.suit}`}
@@ -652,15 +666,17 @@ export function BlackjackTable() {
                     style={seatStyle}
                   >
                     <div
-                      className={`${bjStyles.hands} ${seat.hands.length >= 2 ? bjStyles.handsStack : ''}`}
+                      className={`${bjStyles.hands} ${seat.hands.length >= 2 ? bjStyles.handsSplit : ''}`}
                     >
                       {seat.hands.map((hand, handIndex) => {
-                        const hv = handValue(hand.cards)
                         const current = playActive && handIndex === seat.activeHand
                         const waitingCards =
                           table.phase === 'playing' && hand.cards.length === 0 && seat.bet > 0
-                        const stackCards = hand.cards.length > 2 || seat.hands.length > 2
-                        const stackTight = hand.cards.length > 3 || seat.hands.length > 3
+                        const lastIdx = dealIdxPlayer(
+                          seatIndex,
+                          handIndex,
+                          Math.max(0, hand.cards.length - 1),
+                        )
                         return (
                           <div
                             key={handIndex}
@@ -668,21 +684,14 @@ export function BlackjackTable() {
                           >
                             {seat.hands.length > 1 && hand.cards.length > 0 && (
                               <span className={bjStyles.handLabel}>
-                                Main {handIndex + 1}/{seat.hands.length}
+                                {handIndex + 1}/{seat.hands.length}
                               </span>
                             )}
                             {waitingCards ? (
                               <p className={bjStyles.waiting}>En attente de tour</p>
                             ) : (
                               <div
-                                className={[
-                                  styles.cards,
-                                  bjStyles.playerCards,
-                                  stackCards ? bjStyles.cardsStack : '',
-                                  stackTight ? bjStyles.cardsStackTight : '',
-                                ]
-                                  .filter(Boolean)
-                                  .join(' ')}
+                                className={`${styles.cards} ${bjStyles.playerCards} ${bjStyles.cardsCascade}`}
                               >
                                 {hand.cards.map((c, i) => (
                                   <DealtCard
@@ -699,10 +708,12 @@ export function BlackjackTable() {
                             )}
                             {hand.cards.length > 0 && !bettingOpen && (
                               <div className={bjStyles.handMeta}>
-                                <span className={hand.busted ? bjStyles.bust : bjStyles.total}>
-                                  {hv.total}
-                                  {hand.busted ? ' BUST' : ''}
-                                </span>
+                                <HandTotal
+                                  cards={hand.cards}
+                                  busted={hand.busted}
+                                  lastDealIndex={lastIdx}
+                                  pace="fast"
+                                />
                                 {hand.doubled && <span className={bjStyles.tag}>Doublée</span>}
                                 {hand.splitAces && <span className={bjStyles.tag}>As splittés</span>}
                               </div>

@@ -454,16 +454,15 @@ export function playerDouble(table: BlackjackTable, random: RandomFn = Math.rand
   hand.done = true
   hand.busted = handValue(hand.cards).total > 21
   const total = handValue(hand.cards).total
-  const next = {
+  // Toujours laisser l’UI temporiser (voir la carte) avant advancePlay —
+  // sinon la main suivante devient active pendant le flip et se fait « sauter ».
+  return {
     ...table,
     deck: d.deck,
     seats,
     reshuffled: table.reshuffled || d.reshuffled,
     message: hand.busted ? 'Double bust' : `Double → ${total}`,
   }
-  // Bust : temporisation UI via advancePlay ; sinon on enchaîne
-  if (hand.busted) return next
-  return advance(next, next.message, random)
 }
 
 /**
@@ -475,7 +474,8 @@ export function playerSplit(table: BlackjackTable, _random: RandomFn = Math.rand
   if (!canSplit(table)) return table
   const seats = cloneSeats(table)
   const seat = seats[table.activeSeat]
-  const hand = seat.hands[seat.activeHand]
+  const splitAt = seat.activeHand
+  const hand = seat.hands[splitAt]
   const aces = hand.cards[0].rank === 'A'
   const [first, second] = hand.cards
 
@@ -484,26 +484,23 @@ export function playerSplit(table: BlackjackTable, _random: RandomFn = Math.rand
   const right = newHand(hand.bet, [second], flags)
   finalizeHand(left)
   finalizeHand(right)
-  seat.hands.splice(seat.activeHand, 1, left, right)
-
-  const playable = firstPlayableHandIndex(seat)
-  if (playable >= 0) {
-    seat.activeHand = playable
-    return {
-      ...table,
-      seats,
-      phase: 'playing',
-      message: aces
-        ? `Split d’As — ${seat.hands.length} mains (une pioche chacune)`
-        : `Split — ${seat.hands.length} mains (pioche quand tu veux)`,
-    }
+  seat.hands.splice(splitAt, 1, left, right)
+  // Rester sur la main gauche du split (ne jamais revenir à une main précédente)
+  if (!left.done) {
+    seat.activeHand = splitAt
+  } else {
+    const nxt = firstPlayableHandIndex(seat, splitAt)
+    seat.activeHand = nxt >= 0 ? nxt : splitAt
   }
 
-  return advance(
-    { ...table, seats, activeSeat: table.activeSeat },
-    `Split — ${seat.hands.length} mains`,
-    _random,
-  )
+  return {
+    ...table,
+    seats,
+    phase: 'playing',
+    message: aces
+      ? `Split d’As — ${seat.hands.length} mains (une pioche chacune)`
+      : `Split — ${seat.hands.length} mains (pioche quand tu veux)`,
+  }
 }
 
 /** Passe à la main / joueur suivant (après suspense bust / 21). */
