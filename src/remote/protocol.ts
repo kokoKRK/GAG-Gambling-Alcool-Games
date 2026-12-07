@@ -16,7 +16,9 @@ export interface PhoneButton {
   id: string
   label: string
   disabled?: boolean
-  tone?: 'primary' | 'danger' | 'chip'
+  tone?: 'primary' | 'danger' | 'chip' | 'red' | 'black' | 'green'
+  /** Bouton sélectionné (ex. mise choisie). */
+  active?: boolean
 }
 
 /** Ce qu'affiche un téléphone. Calculé par la TV pour chaque joueur. */
@@ -30,20 +32,35 @@ export interface PhoneView {
   /** Petites lignes d'info (board, pot, résultat…). */
   info?: string[]
   buttons: PhoneButton[]
+  /** `grid` : boutons en grille serrée (numéros de roulette…). */
+  layout?: 'stack' | 'grid'
   /** Vrai quand c'est au joueur d'agir (vibre + surligne). */
   yourTurn?: boolean
 }
 
-/** Vue envoyée au téléphone : vue de table + portefeuille. */
+export interface PhoneMate {
+  id: string
+  name: string
+  color: string
+}
+
+/** Vue envoyée au téléphone : vue de table + compteurs de gorgées. */
 export interface PhoneEnvelope {
   seq: number
   name: string
   color: string
-  wallet: number
   drunk: number
+  given: number
+  /** Gorgées gagnées à distribuer (boutons « give:<id> »). */
+  toGive: number
+  /** Les autres joueurs (pour distribuer). */
+  mates: PhoneMate[]
   game: string | null
   view: PhoneView
 }
+
+/** Préfixe des actions « donner une gorgée à … », gérées par la TV hors des tables. */
+export const GIVE_PREFIX = 'give:'
 
 /** Clé publique ECDH au format JWK (P-256). */
 export type PublicJwk = JsonWebKey
@@ -114,11 +131,11 @@ export function cleanName(raw: string): string {
   return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16)
 }
 
-/** Vue par défaut quand aucune table ne pilote le téléphone. */
-export function lobbyView(game: string | null): PhoneView {
+/** Vue par défaut quand l'écran de la TV ne pilote pas ce téléphone. */
+export function idleView(game: string | null): PhoneView {
   return {
     title: game ? 'Partie en cours' : 'Tu es dans le salon',
-    status: game ? 'Regarde la télé, ton tour arrive.' : 'La télé va lancer une table.',
+    status: game ? 'Tu joueras à la prochaine manche.' : 'La télé va lancer une table.',
     buttons: [],
   }
 }

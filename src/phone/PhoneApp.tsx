@@ -1,0 +1,158 @@
+import { useState, type FormEvent } from 'react'
+import { sipLabel } from '../core/sips'
+import { usePhoneStore } from '../remote/phoneStore'
+import { GIVE_PREFIX, readJoinCode, type PhoneButton } from '../remote/protocol'
+import { CardRow } from '../ui/PlayingCard'
+import styles from './phone.module.css'
+
+/** Le téléphone = manette. Rejoint la télé avec un code (QR), sans compte. */
+export function PhoneApp() {
+  const status = usePhoneStore((s) => s.status)
+  const envelope = usePhoneStore((s) => s.envelope)
+
+  if (status === 'idle' || status === 'refused') return <JoinForm />
+  if (status === 'joining' || !envelope) return <Connecting />
+  return <Controller />
+}
+
+function JoinForm() {
+  const error = usePhoneStore((s) => s.error)
+  const savedCode = usePhoneStore((s) => s.code)
+  const savedName = usePhoneStore((s) => s.name)
+  const join = usePhoneStore((s) => s.join)
+  const [code, setCode] = useState(() => readJoinCode() ?? savedCode)
+  const [name, setName] = useState(savedName)
+  const [adult, setAdult] = useState(false)
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (adult) void join(code, name)
+  }
+
+  return (
+    <main className={styles.page}>
+      <p className={styles.brand}>GAG</p>
+      <h1 className={styles.title}>Rejoindre la partie</h1>
+      <p className={styles.lead}>Ton téléphone devient ta manette : tes mises, tes cartes, tes gorgées.</p>
+      <form className={styles.form} onSubmit={submit}>
+        <label>
+          Code affiché sur la télé
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={8}
+            placeholder="ex. K7RM2X"
+          />
+        </label>
+        <label>
+          Ton pseudo
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname" placeholder="Ton prénom" />
+        </label>
+        <label className={styles.check}>
+          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+          J’ai 18 ans ou plus et je bois de façon responsable.
+        </label>
+        {error && <p className={styles.error}>{error}</p>}
+        <button type="submit" className="btn btn-primary" disabled={!adult || !name.trim() || code.trim().length < 4}>
+          Rejoindre
+        </button>
+      </form>
+      <p className={styles.foot}>
+        Aucun argent réel · aucun compte · <a href="?tv">c’est la télé ? ouvrir le mode TV</a>
+      </p>
+    </main>
+  )
+}
+
+function Connecting() {
+  const code = usePhoneStore((s) => s.code)
+  const link = usePhoneStore((s) => s.link)
+  const leave = usePhoneStore((s) => s.leave)
+  return (
+    <main className={styles.page}>
+      <p className={styles.brand}>GAG</p>
+      <h1 className={styles.title}>Connexion à la télé…</h1>
+      <p className={styles.lead}>
+        Salon <strong>{code}</strong>
+        {link === 'error' ? ' · réseau indisponible, nouvel essai…' : ''}
+      </p>
+      <p className={styles.lead}>Vérifie que GAG est ouvert sur la télé avec ce code.</p>
+      <button type="button" className="btn" onClick={leave}>
+        Annuler
+      </button>
+    </main>
+  )
+}
+
+function buttonClass(b: PhoneButton): string {
+  const tone = b.tone ? styles[`tone_${b.tone}`] : ''
+  return `${styles.btn} ${tone} ${b.active ? styles.activeBtn : ''}`
+}
+
+function Controller() {
+  const envelope = usePhoneStore((s) => s.envelope)!
+  const code = usePhoneStore((s) => s.code)
+  const press = usePhoneStore((s) => s.press)
+  const leave = usePhoneStore((s) => s.leave)
+  const { view } = envelope
+
+  return (
+    <main className={`${styles.page} ${styles.controller} ${view.yourTurn ? styles.turn : ''}`} aria-live="polite">
+      <header className={styles.bar} style={{ borderColor: envelope.color }}>
+        <span className={styles.dot} style={{ background: envelope.color }} />
+        <strong className={styles.me}>{envelope.name}</strong>
+        <span title="Gorgées bues">🍺 {envelope.drunk}</span>
+        <span title="Gorgées distribuées">👉 {envelope.given}</span>
+      </header>
+
+      {envelope.toGive > 0 && (
+        <section className={styles.give} aria-labelledby="give-title">
+          <h2 id="give-title">🎁 Tu as {sipLabel(envelope.toGive)} à distribuer</h2>
+          <p>Touche un joueur pour lui faire boire une gorgée.</p>
+          <div className={styles.mates}>
+            {envelope.mates.map((m) => (
+              <button key={m.id} type="button" className={styles.mate} style={{ borderColor: m.color }} onClick={() => void press(`${GIVE_PREFIX}${m.id}`)}>
+                <span className={styles.dot} style={{ background: m.color }} /> {m.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <h1 className={styles.viewTitle}>{view.title}</h1>
+      {view.status && <p className={styles.status}>{view.status}</p>}
+
+      {view.cards && view.cards.length > 0 && (
+        <div className={styles.hand}>
+          {view.cardsLabel && <p className={styles.cardsLabel}>{view.cardsLabel}</p>}
+          <CardRow cards={view.cards} size="lg" />
+        </div>
+      )}
+
+      {view.info && view.info.length > 0 && (
+        <ul className={styles.info}>
+          {view.info.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className={view.layout === 'grid' ? styles.grid : styles.buttons}>
+        {view.buttons.map((b) => (
+          <button key={b.id} type="button" disabled={b.disabled} className={buttonClass(b)} aria-pressed={b.active} onClick={() => void press(b.id)}>
+            {b.label}
+          </button>
+        ))}
+      </div>
+
+      <footer className={styles.footer}>
+        <span>Salon {code}</span>
+        <button type="button" className={styles.link} onClick={leave}>
+          Quitter
+        </button>
+      </footer>
+    </main>
+  )
+}

@@ -1,104 +1,22 @@
-import { useEffect, useState } from 'react'
-import { AgeGate } from './components/AgeGate'
-import { MuteToggle } from './components/MuteToggle'
-import { SipToast } from './components/SipToast'
-import { PhoneController } from './components/PhoneController'
-import { TvParty } from './components/TvParty'
-import { BlackjackTable } from './components/games/BlackjackTable'
-import { PokerTable } from './components/games/PokerTable'
-import { RouletteTable } from './components/games/RouletteTable'
-import { useTvRemote } from './hooks/useTvRemote'
-import { applyTvModeClass, isTvAccessAllowed } from './lib/tvMode'
+import { PhoneApp } from './phone/PhoneApp'
 import { readJoinCode } from './remote/protocol'
-import { usePartyStore } from './store/partyStore'
-import styles from './App.module.css'
+import { TvApp } from './tv/TvApp'
 
-export default function App() {
-  const ageVerified = usePartyStore((s) => s.ageVerified)
-  const screen = usePartyStore((s) => s.screen)
-  const activeGame = usePartyStore((s) => s.activeGame)
-  const players = usePartyStore((s) => s.players)
-  const focusPlayerId = usePartyStore((s) => s.focusPlayerId)
-  const ensureDailyResets = usePartyStore((s) => s.ensureDailyResets)
-  const setFocusPlayer = usePartyStore((s) => s.setFocusPlayer)
-  const setScreen = usePartyStore((s) => s.setScreen)
-  // Un lien ?join=CODE (QR code) ouvre toujours la manette, même sur grand écran
-  const [allowed] = useState(() => {
-    if (readJoinCode()) return false
-    applyTvModeClass()
-    return isTvAccessAllowed()
-  })
+export type Mode = 'tv' | 'phone'
 
-  useTvRemote(allowed)
+/**
+ * Une seule appli, deux rôles :
+ * - `?join=CODE` (QR code) ou petit écran tactile → téléphone-manette ;
+ * - `?tv` ou grand écran → la télé (table de casino).
+ */
+export function detectMode(search = window.location.search): Mode {
+  const q = new URLSearchParams(search)
+  if (q.has('tv')) return 'tv'
+  if (q.has('phone') || readJoinCode(search)) return 'phone'
+  const touchOnly = window.matchMedia?.('(pointer: coarse)').matches && !window.matchMedia?.('(pointer: fine)').matches
+  return touchOnly && window.innerWidth < 900 ? 'phone' : 'tv'
+}
 
-  useEffect(() => {
-    ensureDailyResets()
-    const id = window.setInterval(() => ensureDailyResets(), 60_000)
-    return () => window.clearInterval(id)
-  }, [ensureDailyResets])
-
-  useEffect(() => {
-    if (!focusPlayerId && players[0]) setFocusPlayer(players[0].id)
-  }, [players, focusPlayerId, setFocusPlayer])
-
-  // Produit TV-only : après 18+, toujours le salon TV (pas l’accueil web)
-  useEffect(() => {
-    if (!allowed || !ageVerified) return
-    if (screen === 'home' || screen === 'online' || screen === 'shop' || screen === 'auth') {
-      setScreen('tv-party')
-    }
-  }, [allowed, ageVerified, screen, setScreen])
-
-  // Téléphone / PC : manette de la partie projetée sur la télé
-  if (!allowed) return <PhoneController />
-
-  if (!ageVerified || screen === 'age-gate') {
-    return (
-      <div className={styles.casinoRoot}>
-        <AgeGate />
-        <footer className={styles.footer}>GAG · 18+ · jeu de société · pas d&apos;argent réel</footer>
-      </div>
-    )
-  }
-
-  const immersiveTable = screen === 'table'
-
-  return (
-    <div className={`${styles.casinoRoot} ${immersiveTable ? styles.immersive : ''}`}>
-      <div className={styles.shell}>
-        {!immersiveTable && (
-          <header className={styles.bar}>
-            <button type="button" className={styles.logo} onClick={() => setScreen('tv-party')}>
-              GAG
-            </button>
-            <span className={styles.tag}>18+</span>
-            <span className={styles.wallet} title="Mode télé">
-              <span className={styles.walletName}>Mode TV</span>
-              <span className={styles.walletBal}>
-                {players.length} joueur{players.length > 1 ? 's' : ''}
-              </span>
-            </span>
-            <nav className={styles.nav} aria-label="Principal">
-              <MuteToggle />
-              <button type="button" onClick={() => setScreen('tv-party')}>
-                Salon TV
-              </button>
-            </nav>
-          </header>
-        )}
-        <main id="main" className={styles.main}>
-          {(screen === 'tv-party' || screen === 'home') && <TvParty />}
-          {screen === 'table' && activeGame === 'blackjack' && <BlackjackTable />}
-          {screen === 'table' && activeGame === 'roulette' && <RouletteTable />}
-          {screen === 'table' && activeGame === 'poker' && <PokerTable />}
-        </main>
-      </div>
-      <SipToast />
-      {!immersiveTable && (
-        <footer className={styles.footer}>
-          GAG TV — passe la télécommande à chaque tour · 18+ · aucun argent réel
-        </footer>
-      )}
-    </div>
-  )
+export function App({ mode }: { mode: Mode }) {
+  return mode === 'tv' ? <TvApp /> : <PhoneApp />
 }

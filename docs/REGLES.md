@@ -2,37 +2,29 @@
 
 ## Commun
 
-- **18+** obligatoire
-- Jetons de table virtuels + monnaie boutique **GAG$** (aucun argent réel)
-- **GAG$ personnels** : chaque joueur / compte démarre à **500**, reset **minuit** (1×/jour)
-- Affichage : portefeuille individuel (jamais une somme de tous les joueurs)
-- **25 jetons perdus ≈ 1 gorgée** (réglable / presets Soft–Hardcore)
-- Gains de jetons → un peu de GAG$ (1 pour 10 jetons gagnés)
-- Boutique : skins, gorgées à offrir, paris, boosts
-- Comptes optionnels via Supabase (voir BACKEND.md)
-- Minimum suggéré pour une soirée : 2 joueurs (poker : 2+)
+- **18+** obligatoire. On boit avec modération, l’eau compte aussi.
+- Une seule monnaie : la **gorgée**. Mise de 1 à la *mise max* (3, 5 ou 10, réglable dans le salon).
+- **Perdre** : tu bois ta mise. **Gagner** : tu distribues tes gains, une gorgée à la fois, depuis ton téléphone.
+- Un joueur seul à la table ne distribue rien (gloire uniquement).
+- Si un téléphone s’éteint avec des gorgées à distribuer, la télé peut les distribuer **au hasard** depuis le salon.
+- Un joueur absent à son tour : la télé peut **passer son tour** (rester au blackjack, parole ou se coucher au poker).
 
 ## Blackjack
 
-- Objectif : battre le croupier sans dépasser 21
-- Actions : tirer, rester, doubler (sur 2 cartes)
-- Blackjack naturel paie **3:2**
-- Croupier tire jusqu’à 16, **reste sur 17** (y compris soft 17)
-- Bust ou perte de mise → gorgées selon jetons perdus
-- **Règle maison** : « Refuser le double » = 1 gorgée (option de soirée)
+- Sabot de 6 jeux, le croupier tire jusqu’à 17 (reste sur 17 souple).
+- Tirer, rester, doubler (2 premières cartes), séparer deux cartes de même valeur (jusqu’à 4 mains ; As séparés : une carte chacun).
+- Gagné : distribue ta mise. **Blackjack** : distribue 1,5× (arrondi au-dessus). Égalité : rien. Perdu ou sauté : bois ta mise (doublée si tu as doublé).
 
 ## Roulette
 
-- Roue **européenne** (0–36, un seul zéro)
-- Mises : plein, rouge/noir, pair/impair, manque/passe, douzaines
-- Paiements standards (plein ×36, chance simple ×2, douzaine ×3)
-- Solde de mises perdues → gorgées
+- Roue européenne (0 à 36). Plusieurs mises possibles, total ≤ mise max.
+- Chances simples (rouge, noir, pair, impair, 1–18, 19–36) : gain ×1. Douzaines : ×2. Numéro plein : ×5.
+- Gains plafonnés à **15 gorgées** par joueur et par tour. Le 0 fait perdre chances simples et douzaines.
+- Chaque mise perdue se boit, chaque mise gagnante se distribue.
 
-## Poker
+## Poker (Texas Hold’em)
 
-- Texas Hold’em **simplifié** pour soirée
-- Blinds 10 / 20
-- Rues : préflop → flop → turn → river → showdown
-- Fold / check / call / raise
-- À la fin de la main, la variation de stack se convertit en gorgées si négative
-- **Passe-téléphone** : les hole cards restent cachées jusqu’à « révéler mes cartes »
+- 2 à 8 joueurs. Chacun reçoit un tapis de **2× la mise max** à chaque main ; blindes 1/2.
+- Tes deux cartes ne s’affichent que sur ton téléphone.
+- Parole, suivre, relancer (relance minimum), tapis, se coucher.
+- Fin de main : chaque perdant **boit ce qu’il a mis** dans le pot, le gagnant **distribue son gain net**.

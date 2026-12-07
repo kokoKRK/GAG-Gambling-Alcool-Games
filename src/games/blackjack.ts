@@ -1,598 +1,282 @@
-import { type Card, createDeck, shuffle, type RandomFn } from './cards'
-import { chipsToSips, DEFAULT_CHIPS_PER_SIP } from '../lib/sip'
+/**
+ * Blackjack en gorgées (moteur pur, sans UI).
+ *
+ * Règles maison : sabot de 6 jeux, le croupier tire jusqu'à 17 (reste sur 17 souple),
+ * doubler sur 2 cartes, split jusqu'à 4 mains (As splittés : une carte chacun).
+ * Perdre = boire sa mise ; gagner = distribuer sa mise ; blackjack = distribuer 1,5× (arrondi au-dessus).
+ */
+import { createDeck, shuffle, type Card, type RandomFn } from './cards'
 
-export type BlackjackPhase = 'betting' | 'playing' | 'dealer' | 'settled'
-
-/** Nombre de jeux de 52 cartes dans le sabot. */
 export const SHOE_DECKS = 6
-/** Sabot remélangé au début d'une manche s'il reste moins de cartes que ce seuil (carte coupe). */
-export const SHOE_RESHUFFLE_AT = 75
-/** Nombre maximum de mains par joueur (split compris). */
+export const RESHUFFLE_BELOW = 60
 export const MAX_HANDS = 4
 
-/** Une main d'un joueur (un joueur peut en avoir jusqu'à 4 après split). */
-export interface BlackjackHand {
+export type BjPhase = 'betting' | 'playing' | 'dealer' | 'settled'
+export type BjAction = 'hit' | 'stand' | 'double' | 'split'
+export type BjOutcome = 'blackjack' | 'win' | 'push' | 'lose' | 'bust'
+
+export interface BjHand {
   cards: Card[]
   bet: number
-  done: boolean
-  busted: boolean
   doubled: boolean
-  stood: boolean
-  /** Main issue d'un split (un 21 n'est alors pas un blackjack naturel). */
+  done: boolean
   fromSplit: boolean
-  /** Main issue d'un split d'As : une seule carte, puis la main est terminée. */
-  splitAces: boolean
 }
 
-export interface BlackjackSeat {
-  playerId: string
-  /** Mise de départ du joueur (chaque main splittée reprend une mise égale). */
+export interface BjSeat {
+  pid: string
+  hands: BjHand[]
+  active: number
+}
+
+export interface BjResult {
+  pid: string
+  hand: number
   bet: number
-  hands: BlackjackHand[]
-  /** Index de la main en cours de jeu pour ce joueur. */
-  activeHand: number
+  outcome: BjOutcome
+  drink: number
+  win: number
 }
 
-export interface BlackjackTable {
-  /** Sabot : index 0 = dessus. */
-  deck: Card[]
-  /** Nombre de jeux à la création du sabot (6). */
-  shoeDecks: number
-  /** Le sabot a été remélangé au début de cette manche (ou en cours de manche, sabot vide). */
-  reshuffled: boolean
-  seats: BlackjackSeat[]
+export interface BjState {
+  phase: BjPhase
+  shoe: Card[]
   dealer: Card[]
-  activeSeat: number
-  phase: BlackjackPhase
-  message: string
-  results: BlackjackResult[]
+  seats: BjSeat[]
+  /** Index du siège qui joue (phase `playing`). */
+  turn: number
+  results: BjResult[]
+  reshuffled: boolean
 }
 
-/** Résultat d'UNE main (un joueur splitté a plusieurs entrées, distinguées par `handIndex`). */
-export interface BlackjackResult {
-  playerId: string
-  handIndex: number
-  /** Mise de la main (utile pour tournée générale). */
-  bet: number
-  delta: number
-  outcome: 'win' | 'lose' | 'push' | 'blackjack'
-  sips: number
-}
-
-/** Blackjack naturel : 2 cartes, total 21, hors split. */
-export function isNaturalBlackjack(hand: BlackjackHand): boolean {
-  return !hand.fromSplit && hand.cards.length === 2 && handValue(hand.cards).total === 21
-}
-
-export type BlackjackAction = 'hit' | 'stand' | 'double' | 'split'
-
-// ---------------------------------------------------------------------------
-// Cartes & sabot
-// ---------------------------------------------------------------------------
-
-export function handValue(hand: Card[]): { total: number; soft: boolean } {
+export function handValue(cards: readonly Card[]): { total: number; soft: boolean } {
   let total = 0
   let aces = 0
-  for (const card of hand) {
-    if (card.rank === 'A') {
-      aces += 1
+  for (const c of cards) {
+    if (c.rank === 'A') {
+      aces++
       total += 11
-    } else if (card.rank === 'K' || card.rank === 'Q' || card.rank === 'J') {
-      total += 10
-    } else {
-      total += Number(card.rank)
-    }
+    } else if (c.rank === 'K' || c.rank === 'Q' || c.rank === 'J') total += 10
+    else total += Number(c.rank)
   }
   while (total > 21 && aces > 0) {
     total -= 10
-    aces -= 1
+    aces--
   }
-  return { total, soft: aces > 0 && total <= 21 }
+  return { total, soft: aces > 0 }
 }
 
-/** Valeur d'une carte pour le split (As = 11, figures et 10 = 10). */
-function pointValue(card: Card): number {
-  if (card.rank === 'A') return 11
-  if (card.rank === 'K' || card.rank === 'Q' || card.rank === 'J') return 10
-  return Number(card.rank)
+export function isBlackjack(hand: Pick<BjHand, 'cards' | 'fromSplit'>): boolean {
+  return !hand.fromSplit && hand.cards.length === 2 && handValue(hand.cards).total === 21
 }
 
-/** Sabot mélangé de `decks` jeux (6 par défaut = 312 cartes). */
-export function createShoe(decks = SHOE_DECKS, random: RandomFn = Math.random): Card[] {
-  return shuffle(createDeck(decks), random)
+const cardValue = (c: Card) => (c.rank === 'A' ? 11 : ['K', 'Q', 'J'].includes(c.rank) ? 10 : Number(c.rank))
+
+export function newShoe(random: RandomFn = Math.random): Card[] {
+  return shuffle(createDeck(SHOE_DECKS), random)
 }
 
-/** Nombre de cartes restantes dans le sabot (pour l'affichage). */
-export function shoeCount(table: Pick<BlackjackTable, 'deck'>): number {
-  return table.deck.length
+export function createBlackjack(random: RandomFn = Math.random): BjState {
+  return { phase: 'betting', shoe: newShoe(random), dealer: [], seats: [], turn: -1, results: [], reshuffled: false }
 }
 
-/** Pioche une carte ; si le sabot est vide (cas extrême), un nouveau sabot est mélangé. */
-function drawOne(
-  deck: Card[],
-  shoeDecks: number,
-  random: RandomFn,
-): { card: Card; deck: Card[]; reshuffled: boolean } {
-  let source = deck
-  let reshuffled = false
-  if (source.length === 0) {
-    source = createShoe(shoeDecks, random)
-    reshuffled = true
+function drawFrom(state: BjState, random: RandomFn): Card {
+  if (state.shoe.length === 0) {
+    state.shoe = newShoe(random)
+    state.reshuffled = true
   }
-  return { card: source[0], deck: source.slice(1), reshuffled }
+  return state.shoe.shift()!
 }
 
-// ---------------------------------------------------------------------------
-// Création / mises / distribution
-// ---------------------------------------------------------------------------
-
-function newHand(bet: number, cards: Card[] = [], extra: Partial<BlackjackHand> = {}): BlackjackHand {
+function clone(state: BjState): BjState {
   return {
-    cards,
-    bet,
-    done: false,
-    busted: false,
-    doubled: false,
-    stood: false,
-    fromSplit: false,
-    splitAces: false,
-    ...extra,
+    ...state,
+    shoe: [...state.shoe],
+    dealer: [...state.dealer],
+    seats: state.seats.map((s) => ({ ...s, hands: s.hands.map((h) => ({ ...h, cards: [...h.cards] })) })),
+    results: [...state.results],
   }
 }
 
-/**
- * Crée une table. `shoe` permet de conserver le sabot d'une manche à l'autre
- * (sinon un nouveau sabot de 6 jeux est mélangé).
- */
-export function createTable(
-  playerIds: string[],
-  random: RandomFn = Math.random,
-  shoe?: Card[],
-): BlackjackTable {
-  return {
-    deck: shoe ? [...shoe] : createShoe(SHOE_DECKS, random),
-    shoeDecks: SHOE_DECKS,
-    reshuffled: false,
-    seats: playerIds.map((playerId) => ({ playerId, bet: 0, hands: [], activeHand: 0 })),
-    dealer: [],
-    activeSeat: 0,
-    phase: 'betting',
-    message: 'Placez vos mises',
-    results: [],
+/** Une main est finie dès 21 ou plus (ou après un double / des As splittés). */
+function closeIfDone(hand: BjHand): void {
+  if (handValue(hand.cards).total >= 21) hand.done = true
+}
+
+/** Distribue une nouvelle manche. `bets` : mise par joueur (0 = ne joue pas). */
+export function deal(prev: BjState, bets: Record<string, number>, random: RandomFn = Math.random): BjState {
+  const state = clone(prev)
+  state.reshuffled = false
+  if (state.shoe.length < RESHUFFLE_BELOW) {
+    state.shoe = newShoe(random)
+    state.reshuffled = true
   }
-}
-
-export function placeBets(table: BlackjackTable, bets: Record<string, number>): BlackjackTable {
-  const seats = table.seats.map((seat): BlackjackSeat => {
-    const bet = Math.max(0, Math.floor(bets[seat.playerId] ?? 0))
-    return { playerId: seat.playerId, bet, hands: bet > 0 ? [newHand(bet)] : [], activeHand: 0 }
-  })
-  return { ...table, seats, results: [], message: 'Mises placées' }
-}
-
-/** Termine automatiquement une main qui ne peut plus (ou n'a plus intérêt à) jouer. */
-function finalizeHand(hand: BlackjackHand): void {
-  if (hand.cards.length === 0) return
-  const { total } = handValue(hand.cards)
-  if (total > 21) {
-    hand.busted = true
-    hand.done = true
-  } else if (total === 21 || hand.doubled) {
-    hand.done = true
-  } else if (hand.splitAces && hand.cards.length >= 2) {
-    // As splittés : une seule pioche, puis la main est close
-    hand.done = true
+  state.seats = Object.entries(bets)
+    .filter(([, b]) => b > 0)
+    .map(([pid, bet]) => ({
+      pid,
+      active: 0,
+      hands: [{ cards: [], bet: Math.floor(bet), doubled: false, done: false, fromSplit: false }],
+    }))
+  state.dealer = []
+  state.results = []
+  if (state.seats.length === 0) return { ...state, phase: 'betting' }
+  // Donne à la française : une carte à chacun, puis au croupier, deux fois.
+  for (let round = 0; round < 2; round++) {
+    for (const seat of state.seats) seat.hands[0].cards.push(drawFrom(state, random))
+    state.dealer.push(drawFrom(state, random))
   }
-}
-
-/** Distribue 2 cartes à une main encore vide (donne séquentielle joueur par joueur). */
-function dealTwoToHand(
-  hand: BlackjackHand,
-  deck: Card[],
-  shoeDecks: number,
-  random: RandomFn,
-): { deck: Card[]; reshuffled: boolean } {
-  let source = deck
-  let reshuffled = false
-  while (hand.cards.length < 2) {
-    const d = drawOne(source, shoeDecks, random)
-    source = d.deck
-    if (d.reshuffled) reshuffled = true
-    hand.cards.push(d.card)
+  for (const seat of state.seats) closeIfDone(seat.hands[0])
+  // Blackjack du croupier : la manche s'arrête tout de suite.
+  if (handValue(state.dealer).total === 21) {
+    for (const seat of state.seats) for (const h of seat.hands) h.done = true
+    return settle({ ...state, phase: 'dealer', turn: -1 })
   }
-  finalizeHand(hand)
-  return { deck: source, reshuffled }
+  state.phase = 'playing'
+  state.turn = 0
+  return advance(state)
 }
 
-/**
- * Prochaine main jouable sur un siège, en avant seulement (jamais revenir en arrière
- * après un split : main 0 terminée → main 1, etc.).
- */
-function nextHandIndex(seat: BlackjackSeat, fromInclusive: number): number {
-  for (let i = Math.max(0, fromInclusive); i < seat.hands.length; i += 1) {
-    if (!seat.hands[i].done) return i
-  }
-  return -1
-}
-
-/**
- * Trouve la prochaine main à jouer à partir du joueur actif (inclus), sinon passe au croupier.
- * Les cartes d'un joueur (siège) ne sont tirées que lorsqu'arrive son tour — pas entre deux
- * mains issues d'un split (déjà servies).
- */
-function advance(
-  table: BlackjackTable,
-  message: string,
-  random: RandomFn = Math.random,
-): BlackjackTable {
-  for (let s = table.activeSeat; s < table.seats.length; s += 1) {
-    const seat = table.seats[s]
-    if (seat.bet <= 0) continue
-
-    // Même siège : si la main courante est finie, démarrer à la suivante (pas findIndex 0)
-    const from =
-      s === table.activeSeat && seat.hands[seat.activeHand]?.done
-        ? seat.activeHand + 1
-        : s === table.activeSeat
-          ? seat.activeHand
-          : 0
-    const h = nextHandIndex(seat, from)
-    if (h === -1) continue
-
-    const changedSeat = s !== table.activeSeat
-    const seats = table.seats.map((x, i) =>
-      i === s
-        ? {
-            ...x,
-            activeHand: h,
-            hands: x.hands.map((hand) => ({ ...hand, cards: [...hand.cards] })),
-          }
-        : x,
-    )
-
-    let deck = table.deck
-    let reshuffled = table.reshuffled
-    const hand = seats[s].hands[h]
-    // Première donne du siège uniquement (main vide, pas un split)
-    const justDealt = hand.cards.length === 0 && !hand.fromSplit
-    if (justDealt) {
-      const dealt = dealTwoToHand(hand, [...deck], table.shoeDecks, random)
-      deck = dealt.deck
-      reshuffled = reshuffled || dealt.reshuffled
+/** Avance jusqu'à la prochaine main à jouer, sinon passe au croupier. */
+function advance(state: BjState): BjState {
+  for (let s = Math.max(0, state.turn); s < state.seats.length; s++) {
+    const seat = state.seats[s]
+    const h = seat.hands.findIndex((x) => !x.done)
+    if (h !== -1) {
+      seat.active = h
+      state.turn = s
+      state.phase = 'playing'
+      return state
     }
-
-    const next: BlackjackTable = {
-      ...table,
-      deck,
-      reshuffled,
-      seats,
-      activeSeat: s,
-      phase: 'playing',
-      message:
-        justDealt && changedSeat
-          ? 'Prochain joueur — cartes distribuées'
-          : h > 0 && s === table.activeSeat
-            ? `Main ${h + 1} — à toi`
-            : message,
-    }
-
-    if (hand.done) {
-      return advance({ ...next, activeSeat: s }, hand.busted ? 'Bust !' : '21 !', random)
-    }
-    return next
   }
-  return { ...table, phase: 'dealer', message: 'Le croupier joue' }
+  state.turn = -1
+  state.phase = 'dealer'
+  return state
 }
 
-export function dealInitial(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
-  let deck = table.deck
-  let reshuffled = false
-  if (deck.length < SHOE_RESHUFFLE_AT) {
-    deck = createShoe(table.shoeDecks, random)
-    reshuffled = true
-  } else {
-    deck = [...deck]
-  }
-  const seats = table.seats.map((s): BlackjackSeat => ({
-    ...s,
-    activeHand: 0,
-    hands: s.bet > 0 ? [newHand(s.bet)] : [],
-  }))
-
-  // Croupier d'abord (ouverte + trouée), puis le 1er joueur — anim UI suit cet ordre
-  const first = seats.findIndex((s) => s.bet > 0)
-  const dealer: Card[] = []
-  const pull = () => {
-    const d = drawOne(deck, table.shoeDecks, random)
-    deck = d.deck
-    if (d.reshuffled) reshuffled = true
-    return d.card
-  }
-  if (first >= 0) dealer.push(pull(), pull())
-
-  if (first >= 0) {
-    const dealt = dealTwoToHand(seats[first].hands[0], deck, table.shoeDecks, random)
-    deck = dealt.deck
-    if (dealt.reshuffled) reshuffled = true
-  }
-
-  const anyBet = seats.some((s) => s.bet > 0)
-  const firstHand = first >= 0 ? seats[first].hands[0] : undefined
-  const natural = firstHand ? isNaturalBlackjack(firstHand) : false
-  const base: BlackjackTable = {
-    ...table,
-    deck,
-    reshuffled,
-    seats,
-    dealer,
-    activeSeat: Math.max(0, first),
-    phase: anyBet ? 'playing' : 'settled',
-    message: natural
-      ? 'BLACKJACK !'
-      : reshuffled
-        ? 'Sabot remélangé — à vous de jouer'
-        : 'À vous de jouer',
-    results: [],
-  }
-  if (!anyBet) return base
-  // BJ naturel : l’UI joue l’anim puis advancePlay — ne pas sauter la célébration
-  if (firstHand?.done && !natural) {
-    return advance({ ...base, activeSeat: first }, '21 !', random)
-  }
-  return base
+export function currentSeat(state: BjState): BjSeat | undefined {
+  return state.phase === 'playing' ? state.seats[state.turn] : undefined
 }
 
-// ---------------------------------------------------------------------------
-// Actions
-// ---------------------------------------------------------------------------
-
-/** Index de la prochaine main jouable (cartes présentes), en avant depuis `from`. */
-function firstPlayableHandIndex(seat: BlackjackSeat, from = 0): number {
-  for (let i = Math.max(0, from); i < seat.hands.length; i += 1) {
-    if (!seat.hands[i].done && seat.hands[i].cards.length > 0) return i
-  }
-  return -1
+export function currentHand(state: BjState): BjHand | undefined {
+  const seat = currentSeat(state)
+  return seat?.hands[seat.active]
 }
 
-/** Main en cours de jeu (ou undefined si aucune action possible). */
-export function activeHandOf(table: BlackjackTable): BlackjackHand | undefined {
-  if (table.phase !== 'playing') return undefined
-  const seat = table.seats[table.activeSeat]
-  if (!seat || seat.bet <= 0) return undefined
-  const hand = seat.hands[seat.activeHand]
-  if (hand && !hand.done && hand.cards.length > 0) return hand
-  const idx = firstPlayableHandIndex(seat, seat.activeHand)
-  if (idx >= 0) return seat.hands[idx]
-  const any = firstPlayableHandIndex(seat, 0)
-  return any >= 0 ? seat.hands[any] : undefined
+export function canDouble(state: BjState): boolean {
+  const hand = currentHand(state)
+  return Boolean(hand && hand.cards.length === 2 && !hand.done)
 }
 
-/** Split possible : 2 cartes de même rang (ou deux cartes valant 10), moins de 4 mains. */
-export function canSplit(table: BlackjackTable): boolean {
-  const hand = activeHandOf(table)
-  const seat = table.seats[table.activeSeat]
-  if (!hand || !seat) return false
-  if (hand.cards.length !== 2 || seat.hands.length >= MAX_HANDS) return false
-  const [a, b] = hand.cards
-  return a.rank === b.rank || (pointValue(a) === 10 && pointValue(b) === 10)
+export function canSplit(state: BjState): boolean {
+  const seat = currentSeat(state)
+  const hand = currentHand(state)
+  return Boolean(
+    seat &&
+      hand &&
+      hand.cards.length === 2 &&
+      seat.hands.length < MAX_HANDS &&
+      cardValue(hand.cards[0]) === cardValue(hand.cards[1]),
+  )
 }
 
-/**
- * Double possible : 2 cartes (classique), ou 1 carte juste après un split
- * (pas d’As splittés — une seule pioche max sur les As).
- */
-export function canDouble(table: BlackjackTable): boolean {
-  const hand = activeHandOf(table)
-  if (!hand || hand.doubled || hand.splitAces) return false
-  if (hand.cards.length === 2) return true
-  return hand.fromSplit && hand.cards.length === 1
+export function legalActions(state: BjState, pid: string): BjAction[] {
+  const seat = currentSeat(state)
+  if (!seat || seat.pid !== pid) return []
+  const out: BjAction[] = ['hit', 'stand']
+  if (canDouble(state)) out.push('double')
+  if (canSplit(state)) out.push('split')
+  return out
 }
 
-/** Remplace la main active par une copie profonde modifiable. */
-function cloneSeats(table: BlackjackTable): BlackjackSeat[] {
-  return table.seats.map((s) => ({
-    ...s,
-    hands: s.hands.map((h) => ({ ...h, cards: [...h.cards] })),
-  }))
-}
-
-/** Aligne activeHand sur une main jouable avant d'agir (ne recule jamais). */
-function withPlayableHand(table: BlackjackTable): BlackjackTable {
-  const seat = table.seats[table.activeSeat]
-  if (!seat) return table
-  const cur = seat.hands[seat.activeHand]
-  if (cur && !cur.done && cur.cards.length > 0) return table
-  let idx = firstPlayableHandIndex(seat, seat.activeHand)
-  if (idx < 0) idx = firstPlayableHandIndex(seat, 0)
-  if (idx < 0 || idx === seat.activeHand) return table
-  return {
-    ...table,
-    seats: table.seats.map((s, i) => (i === table.activeSeat ? { ...s, activeHand: idx } : s)),
-  }
-}
-
-export function playerHit(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
-  table = withPlayableHand(table)
-  const current = activeHandOf(table)
-  if (!current) return table
-  // As splittés : une seule pioche autorisée
-  if (current.splitAces && current.cards.length >= 2) return table
-  const seats = cloneSeats(table)
-  const hand = seats[table.activeSeat].hands[seats[table.activeSeat].activeHand]
-
-  const d = drawOne(table.deck, table.shoeDecks, random)
-  hand.cards.push(d.card)
-  finalizeHand(hand)
-  const { total } = handValue(hand.cards)
-  const next = { ...table, deck: d.deck, seats, reshuffled: table.reshuffled || d.reshuffled }
-  // Bust / 21 : UI temporise via advancePlay
-  if (hand.busted) return { ...next, message: 'Bust !' }
-  if (hand.done && hand.splitAces) return advance(next, 'As splitté', random)
-  if (hand.done) return { ...next, message: total === 21 ? '21 !' : `Main à ${total}` }
-  return { ...next, message: `Main à ${total}` }
-}
-
-export function playerStand(table: BlackjackTable): BlackjackTable {
-  table = withPlayableHand(table)
-  if (!activeHandOf(table)) return table
-  const seats = cloneSeats(table)
-  const hand = seats[table.activeSeat].hands[seats[table.activeSeat].activeHand]
-  hand.stood = true
-  hand.done = true
-  return advance({ ...table, seats }, 'Reste')
-}
-
-export function playerDouble(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
-  table = withPlayableHand(table)
-  if (!canDouble(table)) return table
-  const seats = cloneSeats(table)
-  const hand = seats[table.activeSeat].hands[seats[table.activeSeat].activeHand]
-  hand.bet *= 2
-  hand.doubled = true
-  const d = drawOne(table.deck, table.shoeDecks, random)
-  hand.cards.push(d.card)
-  hand.done = true
-  hand.busted = handValue(hand.cards).total > 21
-  const total = handValue(hand.cards).total
-  // Toujours laisser l’UI temporiser (voir la carte) avant advancePlay —
-  // sinon la main suivante devient active pendant le flip et se fait « sauter ».
-  return {
-    ...table,
-    deck: d.deck,
-    seats,
-    reshuffled: table.reshuffled || d.reshuffled,
-    message: hand.busted ? 'Double bust' : `Double → ${total}`,
-  }
-}
-
-/**
- * Split : sépare la paire en deux mains (1 carte chacune), sans piocher.
- * Le joueur peut ensuite tirer / doubler / re-splitter sur chaque main.
- */
-export function playerSplit(table: BlackjackTable, _random: RandomFn = Math.random): BlackjackTable {
-  table = withPlayableHand(table)
-  if (!canSplit(table)) return table
-  const seats = cloneSeats(table)
-  const seat = seats[table.activeSeat]
-  const splitAt = seat.activeHand
-  const hand = seat.hands[splitAt]
-  const aces = hand.cards[0].rank === 'A'
-  const [first, second] = hand.cards
-
-  const flags = { fromSplit: true, splitAces: aces }
-  const left = newHand(hand.bet, [first], flags)
-  const right = newHand(hand.bet, [second], flags)
-  finalizeHand(left)
-  finalizeHand(right)
-  seat.hands.splice(splitAt, 1, left, right)
-  // Rester sur la main gauche du split (ne jamais revenir à une main précédente)
-  if (!left.done) {
-    seat.activeHand = splitAt
-  } else {
-    const nxt = firstPlayableHandIndex(seat, splitAt)
-    seat.activeHand = nxt >= 0 ? nxt : splitAt
-  }
-
-  return {
-    ...table,
-    seats,
-    phase: 'playing',
-    message: aces
-      ? `Split d’As — ${seat.hands.length} mains (une pioche chacune)`
-      : `Split — ${seat.hands.length} mains (pioche quand tu veux)`,
-  }
-}
-
-/** Passe à la main / joueur suivant (après suspense bust / 21). */
-export function advancePlay(
-  table: BlackjackTable,
-  message = 'Suite',
-  random: RandomFn = Math.random,
-): BlackjackTable {
-  return advance(table, message, random)
-}
-
-// ---------------------------------------------------------------------------
-// Croupier & règlement
-// ---------------------------------------------------------------------------
-
-/** Le croupier doit encore tirer (mains vivantes + total < 17). */
-export function dealerShouldHit(table: BlackjackTable): boolean {
-  const live = table.seats.some((s) => s.bet > 0 && s.hands.some((h) => !h.busted))
-  return live && handValue(table.dealer).total < 17
-}
-
-/** Une carte croupier (pour l’anim séquentielle TV). */
-export function dealerDrawOne(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
-  if (!dealerShouldHit(table)) return table
-  const d = drawOne(table.deck, table.shoeDecks, random)
-  return {
-    ...table,
-    deck: d.deck,
-    reshuffled: table.reshuffled || d.reshuffled,
-    dealer: [...table.dealer, d.card],
-    phase: 'dealer',
-    message: `Croupier → ${handValue([...table.dealer, d.card]).total}`,
-  }
-}
-
-export function resolveDealer(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
-  let next: BlackjackTable = { ...table, phase: 'dealer' }
-  while (dealerShouldHit(next)) {
-    next = dealerDrawOne(next, random)
-  }
-  return settleRound(next)
-}
-
-export function settleRound(
-  table: BlackjackTable,
-  chipsPerSip = DEFAULT_CHIPS_PER_SIP,
-): BlackjackTable {
-  const dealerTotal = handValue(table.dealer).total
-  const dealerBust = dealerTotal > 21
-  const results: BlackjackResult[] = []
-
-  for (const seat of table.seats) {
-    if (seat.bet <= 0) continue
-    seat.hands.forEach((hand, handIndex) => {
-      const playerTotal = handValue(hand.cards).total
-      const natural = !hand.fromSplit && hand.cards.length === 2 && playerTotal === 21
-
-      let delta = 0
-      let outcome: BlackjackResult['outcome'] = 'lose'
-
-      if (hand.busted) {
-        delta = -hand.bet
-        outcome = 'lose'
-      } else if (natural && !(table.dealer.length === 2 && dealerTotal === 21)) {
-        delta = Math.floor(hand.bet * 1.5)
-        outcome = 'blackjack'
-      } else if (dealerBust || playerTotal > dealerTotal) {
-        delta = hand.bet
-        outcome = 'win'
-      } else if (playerTotal === dealerTotal) {
-        delta = 0
-        outcome = 'push'
-      } else {
-        delta = -hand.bet
-        outcome = 'lose'
+/** Action du joueur dont c'est le tour. Une action illégale ne change rien. */
+export function act(prev: BjState, pid: string, action: BjAction, random: RandomFn = Math.random): BjState {
+  if (!legalActions(prev, pid).includes(action)) return prev
+  const state = clone(prev)
+  const seat = state.seats[state.turn]
+  const hand = seat.hands[seat.active]
+  switch (action) {
+    case 'hit':
+      hand.cards.push(drawFrom(state, random))
+      closeIfDone(hand)
+      break
+    case 'stand':
+      hand.done = true
+      break
+    case 'double':
+      hand.bet *= 2
+      hand.doubled = true
+      hand.cards.push(drawFrom(state, random))
+      hand.done = true
+      break
+    case 'split': {
+      const aces = hand.cards[0].rank === 'A'
+      const second: BjHand = { cards: [hand.cards[1]], bet: hand.bet, doubled: false, done: false, fromSplit: true }
+      hand.cards = [hand.cards[0]]
+      hand.fromSplit = true
+      seat.hands.splice(seat.active + 1, 0, second)
+      for (const h of [hand, second]) {
+        h.cards.push(drawFrom(state, random))
+        if (aces) h.done = true
+        else closeIfDone(h)
       }
+      break
+    }
+  }
+  return advance(state)
+}
 
-      results.push({
-        playerId: seat.playerId,
-        handIndex,
-        bet: hand.bet,
-        delta,
-        outcome,
-        sips: delta < 0 ? chipsToSips(-delta, chipsPerSip) : 0,
-      })
+/** Le joueur absent ou trop lent : on reste sur toutes ses mains. */
+export function standAll(prev: BjState): BjState {
+  const seat = currentSeat(prev)
+  if (!seat) return prev
+  const state = clone(prev)
+  for (const h of state.seats[state.turn].hands) h.done = true
+  return advance(state)
+}
+
+export function dealerMustDraw(state: BjState): boolean {
+  if (state.phase !== 'dealer') return false
+  const live = state.seats.some((s) => s.hands.some((h) => handValue(h.cards).total <= 21 && !isBlackjack(h)))
+  return live && handValue(state.dealer).total < 17
+}
+
+/** Une carte pour le croupier (la TV l'appelle avec une pause pour le suspense). */
+export function dealerDraw(prev: BjState, random: RandomFn = Math.random): BjState {
+  if (!dealerMustDraw(prev)) return prev
+  const state = clone(prev)
+  state.dealer.push(drawFrom(state, random))
+  return state
+}
+
+/** Règle la manche (phase `dealer` terminée). */
+export function settle(prev: BjState): BjState {
+  const state = clone(prev)
+  const dealer = handValue(state.dealer).total
+  const dealerBj = state.dealer.length === 2 && dealer === 21
+  const results: BjResult[] = []
+  for (const seat of state.seats) {
+    seat.hands.forEach((hand, i) => {
+      const total = handValue(hand.cards).total
+      let outcome: BjOutcome
+      if (total > 21) outcome = 'bust'
+      else if (isBlackjack(hand)) outcome = dealerBj ? 'push' : 'blackjack'
+      else if (dealerBj) outcome = 'lose'
+      else if (dealer > 21 || total > dealer) outcome = 'win'
+      else if (total === dealer) outcome = 'push'
+      else outcome = 'lose'
+      const drink = outcome === 'lose' || outcome === 'bust' ? hand.bet : 0
+      const win = outcome === 'win' ? hand.bet : outcome === 'blackjack' ? Math.ceil(hand.bet * 1.5) : 0
+      results.push({ pid: seat.pid, hand: i, bet: hand.bet, outcome, drink, win })
     })
   }
+  return { ...state, phase: 'settled', turn: -1, results }
+}
 
-  return {
-    ...table,
-    phase: 'settled',
-    results,
-    message: 'Manche terminée',
-  }
+export const OUTCOME_LABEL: Record<BjOutcome, string> = {
+  blackjack: 'Blackjack !',
+  win: 'Gagné',
+  push: 'Égalité',
+  lose: 'Perdu',
+  bust: 'Sauté',
 }

@@ -6,7 +6,7 @@
  * - Sans Supabase (ou `?link=local`) : BroadcastChannel, pratique pour tester
  *   TV + téléphones dans des onglets du même navigateur.
  */
-import { supabase, supabaseConfigured } from '../lib/supabase'
+import { supabase, supabaseConfigured } from '../core/supabase'
 import { parseLinkMessage, type LinkMessage } from './protocol'
 
 export type LinkStatus = 'connecting' | 'online' | 'error' | 'closed'

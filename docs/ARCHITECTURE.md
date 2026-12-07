@@ -1,40 +1,45 @@
-# Architecture GAG
+# Architecture GAG v2
 
-## Couches
+## Principe
 
-1. **UI React** (`src/components`) — écrans, tables, toasts
-2. **État soirée** (`src/store/partyStore.ts`) — joueurs, jetons, gorgées, navigation, âge
-3. **Moteurs purs** (`src/games`) — blackjack, roulette, poker, cartes (sans React)
+- **La TV est l’autorité** : elle fait tourner les moteurs de jeu, tient les compteurs de gorgées et affiche la table publique.
+- **Les téléphones sont des manettes génériques** : ils affichent une `PhoneView` (titre, cartes privées, infos, boutons) calculée par la TV et renvoient le bouton pressé.
+- Une seule appli : `?tv` (ou grand écran) → TV ; `?join=CODE` (QR) ou petit écran tactile → téléphone.
 
-## Flux typique
+## Dossiers
 
 ```
-AgeGate → Home → Lobby → Table
-                ↓
-         applyChipDelta()
-                ↓
-         SipToast (+ file d’attente)
+src/
+  core/      sips.ts (économie pure, testée) · party.ts (store soirée, côté TV) · supabase.ts · roomCode.ts
+  games/     cards.ts · blackjack.ts · roulette.ts · poker.ts  (moteurs purs + tests)
+  remote/    protocol.ts · crypto.ts · link.ts · hostStore.ts (TV) · phoneStore.ts (téléphone) · usePhoneViews.ts
+  tv/        TvApp · Welcome (18+) · Lobby (QR, joueurs, jeux, réglages) · Recap · SipFeed · games/*Tv.tsx
+  phone/     PhoneApp (rejoindre, manette, distribuer ses gorgées)
+  ui/        PlayingCard
 ```
 
-## Conversion alcool
+## Flux d’une manche
 
-`chipsPerSip` (défaut 25) vit dans le store. Les moteurs peuvent aussi calculer des `sips` pour l’affichage ; la vérité bankroll reste le store.
+```
+Écran TV (ex. BlackjackTv)
+  ├─ calcule une PhoneView par joueur ─► usePhoneViews ─► hostStore ─(chiffré)─► téléphone
+  ├─ reçoit les boutons ◄──────────────────────────────── hostStore ◄─(chiffré)─ téléphone
+  └─ à la fin : party.applyRound([{ pid, drink, win, reason }])
+                    → drunk += drink ; toGive += win
+Téléphone avec toGive > 0 : boutons « give:<pid> » gérés par hostStore → party.give()
+```
+
+## Transport et sécurité
+
+- Supabase Realtime **Broadcast**, canal `gag-tv-<CODE>` : aucune table, aucune migration, clé publique seulement. Sans Supabase ou avec `?link=local` : `BroadcastChannel` (tests en onglets).
+- Chaque téléphone échange une clé **ECDH P-256** avec la TV ; vues et actions sont chiffrées en **AES-GCM**, avec compteur anti-rejeu. Personne d’autre sur le canal ne lit les cartes privées ni ne joue à la place d’un autre.
+- Web Crypto exige **https** (ou localhost).
 
 ## Persistance
 
-Zustand `persist` garde : `ageVerified`, `players`, `startingChips`, `chipsPerSip` (localStorage `gag-party-v1`).
+- TV : `localStorage` `gag-party-v2` (âge confirmé, joueurs et compteurs, réglages) et `gag-tv-host-v1` (code du salon, clés, téléphones connus).
+- Téléphone : identité par onglet (`sessionStorage`), pseudo et dernier code retenus.
 
-## Hors scope v1
+## Supabase
 
-- Multijoueur réseau / WebSocket
-- Comptes utilisateurs
-- Argent réel (volontairement absent)
-
-## Téléphones = manettes (`src/remote/`)
-
-- La **TV** reste l'autorité : elle fait tourner les moteurs et affiche la table publique.
-- Le salon TV affiche un **QR code** + un code à 6 caractères (`PhoneInvite`). Le téléphone ouvre `?join=CODE`, choisit un pseudo, confirme 18+ : **aucun compte**.
-- Transport : Supabase Realtime **Broadcast** sur le canal `gag-tv-<CODE>` (aucune table, aucune migration, clé anon). Sans Supabase ou avec `?link=local` : `BroadcastChannel` (tests dans des onglets du même navigateur).
-- Chaque téléphone échange une clé **ECDH P-256** avec la TV ; vues et actions sont chiffrées en **AES-GCM**. Personne d'autre sur le canal ne peut lire les cartes privées du poker ni jouer à la place d'un autre (anti-rejeu par compteur).
-- Une table publie une `PhoneView` par joueur (titre, cartes, infos, boutons) via `usePhoneViews(game, views, onAction)` ; le téléphone n'est qu'un afficheur de boutons générique (`PhoneController`).
-- Web Crypto exige **HTTPS** (ou localhost) : en http sur le réseau local, le salon TV l'indique et les manettes sont désactivées.
+Les tables des anciennes versions (profils, salons, boutique, migrations 001–006) restent en place dans le projet Supabase mais ne sont plus utilisées par l’appli.

@@ -4,13 +4,14 @@
  * leurs boutons à la table en cours.
  */
 import { create } from 'zustand'
-import { generateRoomCode } from '../lib/roomPresence'
-import { usePartyStore } from '../store/partyStore'
+import { generateRoomCode } from '../core/roomCode'
+import { usePartyStore } from '../core/party'
 import { deriveSharedKey, generateKeyPair, open, samePublicKey, seal, type KeyPairJwk } from './crypto'
 import { openLink, type Link, type LinkStatus } from './link'
 import {
   cleanName,
-  lobbyView,
+  GIVE_PREFIX,
+  idleView,
   type ActionPayload,
   type LinkMessage,
   type PhoneEnvelope,
@@ -47,7 +48,7 @@ interface HostState {
   stop: () => void
   /** Nouveau code : déconnecte tous les téléphones. */
   newCode: () => Promise<void>
-  /** Appelé par la table active. `null` = retour salon. */
+  /** Appelé par l'écran actif (salon ou table). `null` = rien ne pilote les téléphones. */
   setTableViews: (game: string | null, views: Record<string, PhoneView> | null, handler: ActionHandler | null) => void
   isPhonePlayer: (playerId: string) => boolean
 }
@@ -94,14 +95,7 @@ function send(msg: LinkMessage) {
 
 /** Assoit (ou retrouve) le joueur d'un téléphone. Renvoie une raison de refus sinon. */
 function seatPlayer(pid: string, wanted: string): string | null {
-  const party = usePartyStore.getState()
-  if (party.players.some((p) => p.id === pid)) return null
-  if (party.players.length >= 8) return 'La table est pleine (8 joueurs).'
-  const taken = new Set(party.players.map((p) => p.name.toLowerCase()))
-  let name = wanted
-  for (let i = 2; taken.has(name.toLowerCase()) && i < 20; i++) name = `${wanted.slice(0, 13)} ${i}`
-  const id = party.addPlayer(name, pid)
-  return id ? null : 'Impossible de rejoindre la table.'
+  return usePartyStore.getState().addPlayer(pid, wanted)
 }
 
 function refreshPhones() {
@@ -156,12 +150,14 @@ async function pushViews(force = false) {
       refreshPhones()
       continue
     }
-    const view = tableViews?.[pid] ?? lobbyView(tableGame)
+    const view = tableViews?.[pid] ?? idleView(tableGame === 'lobby' ? null : tableGame)
     const body = {
       name: player.name,
       color: player.color,
-      wallet: player.coins,
-      drunk: player.totalSips,
+      drunk: player.drunk,
+      given: player.given,
+      toGive: player.toGive,
+      mates: party.players.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name, color: p.color })),
       game: tableGame,
       view,
     }
@@ -218,7 +214,12 @@ async function onMessage(msg: LinkMessage) {
       if (payload.n <= (lastAction.get(msg.pid) ?? 0)) return // rejeu
       lastAction.set(msg.pid, payload.n)
       touch(msg.pid)
-      tableHandler?.(msg.pid, payload.a.slice(0, 40))
+      const action = payload.a.slice(0, 60)
+      if (action.startsWith(GIVE_PREFIX)) {
+        usePartyStore.getState().give(msg.pid, action.slice(GIVE_PREFIX.length))
+        return
+      }
+      tableHandler?.(msg.pid, action)
       return
     }
     case 'ping':

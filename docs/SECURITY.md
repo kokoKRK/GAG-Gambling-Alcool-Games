@@ -1,33 +1,20 @@
-# Sécurité GAG
+# Sécurité GAG v2
 
 ## Principes
 
-- **Pas d’argent réel** : jetons / GAG$ purement virtuels
-- Age gate 18+ côté client (complété plus tard par ToS compte)
-- Secrets : uniquement `VITE_SUPABASE_ANON_KEY` (publique par design). Jamais `service_role` dans le front
-- RLS : un joueur ne lit/modifie que son profil
-- Mots de passe : min 8 caractères ; hashing géré par Supabase Auth
-- Pas de HTML injecté dans les pseudos (text nodes React)
+- **Pas d’argent réel**, pas de compte, pas de données personnelles stockées côté serveur.
+- Age gate 18+ sur la télé et sur chaque téléphone (déclaratif).
+- Secrets : seule la clé **publique** Supabase (`anon` ou `sb_publishable_…`) est dans le bundle ; `supabase.ts` refuse une clé `service_role` / `sb_secret_…`.
+- Pseudos nettoyés (caractères de contrôle retirés, 16 caractères max) et affichés en texte React (pas de HTML injecté).
 
-## Menaces connues (MVP)
+## Lien TV ⇄ téléphones
 
-- Truquage client des jetons en mode local (attendu hors serveur)
-- Avec Supabase : valider les deltas critiques via Edge Functions (v2)
-- Rate-limit auth : activer dans le dashboard Supabase
+- Canal Realtime Broadcast public pour qui connaît le code à 6 caractères : tout message entrant est validé (`parseLinkMessage`).
+- Chiffrement de bout en bout ECDH P-256 + AES-GCM : les cartes privées du poker ne sont lisibles que par leur téléphone ; une action forgée ou modifiée ne se déchiffre pas ; compteur croissant contre le rejeu.
+- Un siège est lié à la clé publique du téléphone qui l’a pris : un autre téléphone ne peut pas le reprendre.
+- « Nouveau code » sur la télé ferme le salon aux curieux.
 
-## Migrations
+## Limites connues
 
-- `001_init.sql` : Auth + `profiles` / `rooms` / `room_members` + RLS de base
-- `002_profiles_hardening.sql` : RPC `claim_daily_reset()` (reset GAG$ 2026 côté serveur, date UTC)
-
-Détail de revue : `docs/SECURITY_REVIEW_NOTES.md`.
-
-## Checklist avant prod
-
-- [ ] Appliquer `001` + `002` sur le projet Supabase
-- [ ] RLS testée (utilisateur A ne voit pas le solde de B en update)
-- [ ] Confirm email selon politique
-- [ ] CSP : meta dans `index.html` (GitHub Pages) + headers `vercel.json` si Vercel
-- [ ] Revue deps (`npm audit`)
-- [ ] Edge Functions / RPC pour dépenses GAG$ (ne plus laisser `update` libre sur `coins`)
-- [ ] Dashboard Auth : rate-limit + CAPTCHA inscription
+- La télé fait foi : quelqu’un qui a la télécommande peut retirer un joueur ou passer son tour (voulu en soirée).
+- Les tables des anciennes versions restent dans Supabase sans être utilisées ; les supprimer est une décision à part.

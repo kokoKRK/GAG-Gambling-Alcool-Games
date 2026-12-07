@@ -1,0 +1,234 @@
+import { useRef, useState } from 'react'
+import { usePartyStore } from '../../core/party'
+import { sipLabel } from '../../core/sips'
+import {
+  createPokerTable,
+  getAvailableActions,
+  getPot,
+  HAND_LABELS_FR,
+  playerAction,
+  settleHand,
+  startHand,
+  type HandResult,
+  type PokerAction,
+  type PokerTable,
+} from '../../games/poker'
+import type { PhoneButton, PhoneView } from '../../remote/protocol'
+import { usePhoneViews } from '../../remote/usePhoneViews'
+import { CardRow } from '../../ui/PlayingCard'
+import { hostId, nameOf, useSeated } from '../players'
+import styles from './table.module.css'
+
+const STREET: Record<string, string> = { preflop: 'Préflop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Abattage', settled: 'Fin de la main' }
+
+export function PokerTv() {
+  const players = useSeated()
+  const maxBet = usePartyStore((s) => s.settings.maxBet)
+  const applyRound = usePartyStore((s) => s.applyRound)
+  const go = usePartyStore((s) => s.go)
+  const [table, setTable] = useState<PokerTable | null>(null)
+  const [result, setResult] = useState<HandResult | null>(null)
+  const lastButton = useRef<string | null>(null)
+  const host = hostId(players)
+  const stack = maxBet * 2
+  const online = players.filter((p) => p.online)
+  const inHand = table && table.phase !== 'settled'
+  const current = table && table.currentPlayerIndex >= 0 ? table.players[table.currentPlayerIndex] : undefined
+
+  /** Règle la main dès l'abattage : perdu = boire ce qu'on a mis, gagné = distribuer son gain net. */
+  function finish(t: PokerTable): PokerTable {
+    if (t.phase !== 'showdown') return t
+    const { table: done, result: res } = settleHand(t)
+    setResult(res)
+    applyRound(
+      res.players
+        .filter((p) => p.net !== 0)
+        .map((p) => ({ pid: p.playerId, drink: p.net < 0 ? -p.net : 0, win: p.net > 0 ? p.net : 0, reason: 'Poker' })),
+    )
+    return done
+  }
+
+  function newHand() {
+    if (online.length < 2) return
+    let t = createPokerTable({
+      players: online.map((p) => ({ id: p.id, name: p.name, chips: stack })),
+      smallBlind: 1,
+      bigBlind: 2,
+    })
+    // Le bouton tourne d'une main à l'autre
+    const prev = online.findIndex((p) => p.id === lastButton.current)
+    t = { ...t, dealerIndex: prev }
+    t = startHand(t)
+    lastButton.current = t.players[t.dealerIndex].id
+    setResult(null)
+    setTable(finish(t))
+  }
+
+  function play(pid: string, action: PokerAction) {
+    if (!table) return
+    try {
+      setTable(finish(playerAction(table, pid, action)))
+    } catch {
+      /* action illégale (double clic, pas son tour) : ignorée */
+    }
+  }
+
+  function skipTurn() {
+    if (!table || !current) return
+    const av = getAvailableActions(table, current.id)
+    play(current.id, av.canCheck ? { type: 'check' } : { type: 'fold' })
+  }
+
+  // --- Téléphones ---
+  const views: Record<string, PhoneView> = {}
+  for (const p of players) {
+    const seat = table?.players.find((x) => x.id === p.id)
+    const extra: PhoneButton[] = p.id === host && !inHand ? [{ id: 'lobby', label: '↩ Salon' }] : []
+    if (!table || !seat) {
+      views[p.id] = {
+        title: table ? 'Main en cours' : 'Poker',
+        status: table ? 'Tu joueras à la prochaine main.' : `Chacun reçoit ${stack} gorgées de jetons par main.`,
+        buttons: [...(!inHand ? [{ id: 'deal', label: 'Distribuer une main', tone: 'primary' as const, disabled: online.length < 2 }] : []), ...extra],
+      }
+      continue
+    }
+    const info = [
+      table.community.length ? `Tapis : ${table.community.map((c) => c.rank + c.suit).join(' ')}` : 'Préflop',
+      `Pot : ${getPot(table)} · ton tapis : ${seat.chips}`,
+    ]
+    if (!inHand && result) {
+      const mine = result.players.find((r) => r.playerId === p.id)
+      const net = mine?.net ?? 0
+      views[p.id] = {
+        title: net > 0 ? `Tu distribues ${sipLabel(net)} !` : net < 0 ? `Tu bois ${sipLabel(-net)}` : 'Main nulle pour toi',
+        status: mine?.evaluation ? mine.evaluation.label : mine?.folded ? 'Couché' : undefined,
+        cards: seat.hand,
+        info,
+        buttons: [{ id: 'deal', label: 'Main suivante', tone: 'primary', disabled: online.length < 2 }, ...extra],
+      }
+      continue
+    }
+    const mine = current?.id === p.id
+    const av = getAvailableActions(table, p.id)
+    const buttons: PhoneButton[] = []
+    if (mine) {
+      if (av.canCheck) buttons.push({ id: 'check', label: 'Parole', tone: 'primary' })
+      if (av.canCall) buttons.push({ id: 'call', label: `Suivre (${av.callAmount})`, tone: 'primary' })
+      if (av.canRaise && av.minRaiseTo < av.maxRaiseTo) buttons.push({ id: 'raise', label: `Relancer à ${av.minRaiseTo}` })
+      if (av.canRaise) buttons.push({ id: 'allin', label: `Tapis (${seat.chips})` })
+      buttons.push({ id: 'fold', label: 'Se coucher', tone: 'danger' })
+    }
+    views[p.id] = {
+      title: seat.folded ? 'Tu es couché' : mine ? 'À toi de parler !' : `${nameOf(players, current?.id ?? '')} parle…`,
+      status: `${STREET[table.phase]} · ta mise : ${seat.totalBet}`,
+      cards: seat.hand,
+      cardsLabel: 'Tes cartes (toi seul les vois)',
+      info,
+      buttons,
+      yourTurn: mine,
+    }
+  }
+
+  usePhoneViews('poker', views, (pid, action) => {
+    if (action === 'lobby' && pid === host && !inHand) return go('lobby')
+    if (action === 'deal' && !inHand) return newHand()
+    if (!table || !inHand) return
+    const av = getAvailableActions(table, pid)
+    if (action === 'fold') play(pid, { type: 'fold' })
+    else if (action === 'check') play(pid, { type: 'check' })
+    else if (action === 'call') play(pid, { type: 'call' })
+    else if (action === 'raise') play(pid, { type: 'raise', to: av.minRaiseTo })
+    else if (action === 'allin') play(pid, { type: 'allin' })
+  })
+
+  // --- Télé ---
+  const winners = new Set(result?.pots.flatMap((p) => p.winnerIds) ?? [])
+  return (
+    <div className={styles.layout}>
+      <div className={`felt ${styles.table}`}>
+        <div className={styles.dealer}>
+          <p className={styles.label}>
+            {table ? `${STREET[table.phase]} · Pot ${getPot(table) || result?.pots.reduce((s, p) => s + p.amount, 0) || 0}` : 'Texas Hold’em'}
+          </p>
+          <div className={styles.community}>
+            {Array.from({ length: 5 }, (_, i) =>
+              table?.community[i] ? <CardRow key={i} cards={[table.community[i]]} size="lg" /> : <div key={i} className={styles.cardSlot} />,
+            )}
+          </div>
+          <p className={styles.rule}>Blindes 1/2 · {stack} gorgées de jetons par main · perdu = bois ta mise, gagné = distribue</p>
+        </div>
+
+        <div className={styles.seats}>
+          {(table?.players ?? []).map((seat, i) => {
+            const p = players.find((x) => x.id === seat.id)
+            const res = result?.players.find((r) => r.playerId === seat.id)
+            const reveal = !inHand && result && !result.wonByFold && !seat.folded
+            return (
+              <div
+                key={seat.id}
+                className={`${styles.seat} ${current?.id === seat.id ? styles.active : ''} ${seat.folded ? styles.offline : ''} ${winners.has(seat.id) ? styles.winner : ''}`}
+                style={{ borderColor: p?.color }}
+              >
+                <p className={styles.seatName}>
+                  {p?.name ?? seat.name}
+                  {table && i === table.dealerIndex && <span className={styles.button}>D</span>}
+                </p>
+                <CardRow cards={seat.hand} hiddenFrom={reveal ? undefined : 0} size="sm" />
+                <p className={styles.seatBet}>
+                  {seat.folded ? 'couché' : seat.allIn ? 'tapis !' : `mise ${seat.bet}`} · reste {seat.chips}
+                </p>
+                {res && !inHand && (
+                  <p className={styles.seatBet}>
+                    {res.evaluation && <span>{HAND_LABELS_FR[res.evaluation.category]} · </span>}
+                    {res.net > 0 && <strong className={styles.win}>distribue {res.net}</strong>}
+                    {res.net < 0 && <strong className={styles.drink}>boit {-res.net}</strong>}
+                  </p>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <aside className={`panel ${styles.side}`}>
+        {!table && (
+          <>
+            <h2>Poker</h2>
+            <p className="muted">Vos deux cartes s’affichent seulement sur votre téléphone. Il faut au moins 2 téléphones connectés.</p>
+          </>
+        )}
+        {inHand && current && (
+          <>
+            <h2>À {nameOf(players, current.id)} de parler</h2>
+            <button type="button" className="btn" onClick={skipTurn}>
+              Passer son tour
+            </button>
+          </>
+        )}
+        {!inHand && result && (
+          <>
+            <h2>{result.wonByFold ? 'Tout le monde s’est couché' : 'Abattage'}</h2>
+            <ul className={styles.results}>
+              {result.players
+                .filter((r) => r.net !== 0)
+                .map((r) => (
+                  <li key={r.playerId}>
+                    <strong>{nameOf(players, r.playerId)}</strong>{' '}
+                    {r.net > 0 ? <span className={styles.win}>distribue {r.net}</span> : <span className={styles.drink}>boit {-r.net}</span>}
+                  </li>
+                ))}
+            </ul>
+          </>
+        )}
+        {!inHand && (
+          <button type="button" className="btn btn-primary" disabled={online.length < 2} onClick={newHand} autoFocus>
+            {table ? 'Main suivante' : 'Distribuer une main'}
+          </button>
+        )}
+        <button type="button" className="btn btn-small" data-tv-back onClick={() => go('lobby')}>
+          ↩ Salon
+        </button>
+      </aside>
+    </div>
+  )
+}
