@@ -24,7 +24,7 @@ import { usePartyStore } from '../../store/partyStore'
 import { PlayerRail } from '../PlayerRail'
 import { SipGiftBar } from '../SipGiftBar'
 import { TurnBanner } from '../TurnBanner'
-import { ChipStack } from '../CasinoChip'
+import { CasinoChip, ChipStack } from '../CasinoChip'
 import { playDeal, playWin } from '../../lib/sound'
 import { useMatchSync } from '../../lib/useMatchSync'
 import { blackjackMatchPhase, parseBlackjackSync } from '../../lib/matchSync'
@@ -32,7 +32,8 @@ import { DealtCard } from './DealtCard'
 import styles from './TableShared.module.css'
 import bjStyles from './BlackjackTable.module.css'
 
-const TV_BET_PRESETS = [0, 10, 25, 50, 100, 250] as const
+/** Jetons cliquables pour construire la mise (un joueur à la fois). */
+const CHIP_PICK = [5, 10, 25, 50, 100] as const
 
 const OUTCOME_FR: Record<BlackjackResult['outcome'], string> = {
   win: 'gagné',
@@ -51,8 +52,10 @@ export function BlackjackTable() {
 
   const [table, setTable] = useState<BJ>(() => createTable(players.map((p) => p.id)))
   const [betDraft, setBetDraft] = useState<Record<string, number>>(() =>
-    Object.fromEntries(players.map((p) => [p.id, 25])),
+    Object.fromEntries(players.map((p) => [p.id, 0])),
   )
+  /** -1 = résultats / attente ; 0…n-1 = joueur qui mise ; n = toutes validées. */
+  const [betStep, setBetStep] = useState(0)
   const settledKey = useRef<string | null>(null)
   const shoeRef = useRef<HTMLDivElement>(null)
 
@@ -116,14 +119,24 @@ export function BlackjackTable() {
     else if (activeHand.splitAces) splitHint = 'Split d’As : une seule carte par main.'
   }
 
+  const bettingOpen = table.phase === 'betting' || table.phase === 'settled'
+  const bettor =
+    bettingOpen && betStep >= 0 && betStep < players.length ? players[betStep] : undefined
+  const allBetsLocked = bettingOpen && betStep >= players.length
+  const awaitNewRound = table.phase === 'settled' && betStep < 0
+  const bettorBet = bettor ? (betDraft[bettor.id] ?? 0) : 0
+
   useEffect(() => {
     if (table.phase === 'playing' && activePlayer) setTurnPlayer(activePlayer.id)
+    else if (bettingOpen && bettor) setTurnPlayer(bettor.id)
     else setTurnPlayer(null)
     return () => setTurnPlayer(null)
-  }, [table.phase, activePlayer?.id, setTurnPlayer])
+  }, [table.phase, activePlayer?.id, bettingOpen, bettor?.id, setTurnPlayer])
 
   function startRound() {
     if (online && !isHost) return
+    if (!allBetsLocked) return
+    if (!Object.values(betDraft).some((v) => v > 0)) return
     settledKey.current = null
     // Le sabot (6 jeux) est conservé d'une manche à l'autre ; remélangé sous le seuil de coupe.
     let next = createTable(
@@ -138,6 +151,46 @@ export function BlackjackTable() {
     tableRef.current = next
     setTable(next)
     publish(next, betDraft, true)
+  }
+
+  function addChip(value: number) {
+    if (!bettor || !canAct(bettor.id)) return
+    const max = bettor.coins
+    const nextVal = Math.min(max, (betDraft[bettor.id] ?? 0) + value)
+    changeBet(bettor.id, nextVal)
+  }
+
+  function clearBet() {
+    if (!bettor || !canAct(bettor.id)) return
+    changeBet(bettor.id, 0)
+  }
+
+  function confirmBet() {
+    if (!bettor || !canAct(bettor.id)) return
+    setBetStep((s) => Math.min(players.length, s + 1))
+  }
+
+  function backBet() {
+    if (betStep <= 0) return
+    setBetStep((s) => s - 1)
+  }
+
+  function restartBetting() {
+    setBetDraft(Object.fromEntries(players.map((p) => [p.id, 0])))
+    setBetStep(0)
+    if (table.phase === 'settled') {
+      const next = {
+        ...createTable(
+          players.map((p) => p.id),
+          Math.random,
+          tableRef.current.deck,
+        ),
+        message: 'Placez vos mises — un joueur à la fois',
+      }
+      tableRef.current = next
+      setTable(next)
+      publish(next, Object.fromEntries(players.map((p) => [p.id, 0])), true)
+    }
   }
 
   function applyAction(action: (t: BJ) => BJ) {
@@ -174,6 +227,11 @@ export function BlackjackTable() {
   actionRef.current = applyAction
   const fundsRef = useRef(applyWithFunds)
   fundsRef.current = applyWithFunds
+
+  useEffect(() => {
+    if (table.phase === 'settled') setBetStep(-1)
+    if (table.phase === 'betting') setBetStep(0)
+  }, [table.phase])
 
   useEffect(() => {
     if (table.phase !== 'settled' || table.results.length === 0) return
@@ -222,10 +280,16 @@ export function BlackjackTable() {
 
   const seatCount = table.seats.length
   const phaseLabel =
-    table.phase === 'betting'
-      ? 'Mises ouvertes'
+    table.phase === 'betting' || (table.phase === 'settled' && betStep >= 0)
+      ? bettor
+        ? `Mise · ${bettor.name}`
+        : allBetsLocked
+          ? 'Prêt à distribuer'
+          : 'Mises'
       : table.phase === 'playing'
-        ? 'Les cartes sont tombées'
+        ? activePlayer
+          ? `Tour · ${activePlayer.name}`
+          : 'Les cartes sont tombées'
         : table.phase === 'dealer'
           ? 'Le croupier joue'
           : 'Manche terminée'
@@ -270,7 +334,12 @@ export function BlackjackTable() {
         )}
       </div>
       {!isTvMode() && <PlayerRail />}
-      {table.phase === 'playing' && <TurnBanner name={activePlayer?.name} />}
+      {table.phase === 'playing' && (
+        <TurnBanner name={activePlayer?.name} hint="Passe la télécommande" />
+      )}
+      {bettingOpen && bettor && (
+        <TurnBanner name={bettor.name} hint="À toi de miser — jetons puis Valider" />
+      )}
 
       <section className={bjStyles.table} aria-labelledby="blackjack-title">
         <header className={bjStyles.head}>
@@ -343,7 +412,16 @@ export function BlackjackTable() {
               {table.seats.map((seat, seatIndex) => {
                 const p = players.find((x) => x.id === seat.playerId)
                 const skin = p?.activeSkin ?? 'felt-classic'
-                const seatActive = seatIndex === table.activeSeat && table.phase === 'playing'
+                const playActive = seatIndex === table.activeSeat && table.phase === 'playing'
+                const betActive =
+                  bettingOpen && bettor?.id === seat.playerId && betStep < players.length
+                const seatActive = playActive || betActive
+                const draftBet = betDraft[seat.playerId] ?? 0
+                const liveBet = seat.hands.reduce((sum, h) => sum + h.bet, 0) || seat.bet
+                const feltBet =
+                  table.phase === 'playing' || table.phase === 'dealer' || awaitNewRound
+                    ? liveBet
+                    : draftBet
                 // Position sur l'arc : t ∈ [-1, 1], le centre est le plus bas
                 const t = seatCount > 1 ? (seatIndex / (seatCount - 1)) * 2 - 1 : 0
                 const seatStyle = {
@@ -359,7 +437,7 @@ export function BlackjackTable() {
                     <div className={bjStyles.hands}>
                       {seat.hands.map((hand, handIndex) => {
                         const hv = handValue(hand.cards)
-                        const current = seatActive && handIndex === seat.activeHand
+                        const current = playActive && handIndex === seat.activeHand
                         return (
                           <div
                             key={handIndex}
@@ -382,7 +460,7 @@ export function BlackjackTable() {
                                 />
                               ))}
                             </div>
-                            {hand.cards.length > 0 && (
+                            {hand.cards.length > 0 && !bettingOpen && (
                               <div className={bjStyles.handMeta}>
                                 <span className={hand.busted ? bjStyles.bust : bjStyles.total}>
                                   {hv.total}
@@ -392,35 +470,26 @@ export function BlackjackTable() {
                                 {hand.splitAces && <span className={bjStyles.tag}>As splittés</span>}
                               </div>
                             )}
-                            {hand.bet > 0 && (
-                              <div className={bjStyles.betSpot}>
-                                <ChipStack
-                                  amount={hand.bet}
-                                  playerName={p?.name ?? 'Joueur'}
-                                  playerInitial={(p?.name ?? '?').slice(0, 1).toUpperCase()}
-                                  skin={p?.chipSkin ?? 'classic'}
-                                  size="sm"
-                                />
-                              </div>
-                            )}
                           </div>
                         )
                       })}
-                      {seat.hands.length === 0 && (
-                        <div className={bjStyles.betSpot}>
-                          {seat.bet > 0 ? (
-                            <ChipStack
-                              amount={seat.bet}
-                              playerName={p?.name ?? 'Joueur'}
-                              playerInitial={(p?.name ?? '?').slice(0, 1).toUpperCase()}
-                              skin={p?.chipSkin ?? 'classic'}
-                              size="sm"
-                            />
-                          ) : (
-                            <span className={bjStyles.betEmpty}>Mise</span>
-                          )}
-                        </div>
-                      )}
+                      <div
+                        className={`${bjStyles.betSpot} ${betActive ? bjStyles.betSpotLive : ''}`}
+                      >
+                        {feltBet > 0 ? (
+                          <ChipStack
+                            amount={feltBet}
+                            playerName={p?.name ?? 'Joueur'}
+                            playerInitial={(p?.name ?? '?').slice(0, 1).toUpperCase()}
+                            skin={p?.chipSkin ?? 'classic'}
+                            size="sm"
+                          />
+                        ) : (
+                          <span className={bjStyles.betEmpty}>
+                            {betActive ? 'Pose' : 'Mise'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className={bjStyles.nameplate}>
                       <strong>{p?.name}</strong>
@@ -433,59 +502,83 @@ export function BlackjackTable() {
           </div>
         </div>
 
-        {table.phase === 'betting' || table.phase === 'settled' ? (
-          <div className={bjStyles.console}>
-            <div className={bjStyles.bets} data-tv-dock={isTvMode() ? '' : undefined}>
-              {players.map((p) => (
-                <div key={p.id} className={bjStyles.betLabel}>
-                  <span>
-                    Mise {p.name}
-                    {isTvMode() ? ` · ${betDraft[p.id] ?? 0} GAG$` : ''}
-                  </span>
-                  {isTvMode() ? (
-                    <div className={bjStyles.betPresets} role="group" aria-label={`Mise de ${p.name}`}>
-                      {TV_BET_PRESETS.filter((v) => v === 0 || v <= p.coins).map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          className={
-                            (betDraft[p.id] ?? 0) === v ? bjStyles.betPresetOn : bjStyles.betPreset
-                          }
-                          disabled={!canAct(p.id)}
-                          onClick={() => changeBet(p.id, v)}
-                        >
-                          {v === 0 ? '0' : v}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <input
-                      type="number"
-                      min={0}
-                      max={p.coins}
-                      step={5}
-                      value={betDraft[p.id] ?? 0}
-                      disabled={!canAct(p.id)}
-                      onChange={(e) => changeBet(p.id, Number(e.target.value))}
-                    />
-                  )}
+        {bettingOpen ? (
+          <div className={bjStyles.console} data-tv-dock={isTvMode() ? '' : undefined}>
+            {awaitNewRound && (
+              <button type="button" className={bjStyles.deal} onClick={restartBetting}>
+                Nouvelle manche — mises
+              </button>
+            )}
+
+            {bettor && (
+              <>
+                <p className={bjStyles.turn}>
+                  Mise de <strong>{bettor.name}</strong>
+                  {' · '}
+                  {bettorBet} GAG$
+                  {' · '}
+                  joueur {betStep + 1}/{players.length}
+                </p>
+                <div className={bjStyles.chipTray} role="group" aria-label="Jetons">
+                  {CHIP_PICK.map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      className={bjStyles.chipBtn}
+                      disabled={!canAct(bettor.id) || bettorBet + v > bettor.coins}
+                      onClick={() => addChip(v)}
+                      title={`Ajouter ${v}`}
+                    >
+                      <CasinoChip value={v} skin={bettor.chipSkin ?? 'classic'} size="lg" />
+                    </button>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              className={bjStyles.deal}
-              onClick={startRound}
-              disabled={online && !isHost}
-            >
-              Distribuer
-            </button>
-            {online && !isHost && <p className={bjStyles.consoleHint}>Seul l’hôte distribue les cartes.</p>}
+                <div className={bjStyles.actions}>
+                  <button type="button" disabled={!canAct(bettor.id) || bettorBet === 0} onClick={clearBet}>
+                    Effacer
+                  </button>
+                  <button type="button" disabled={betStep === 0} onClick={backBet}>
+                    Joueur précédent
+                  </button>
+                  <button
+                    type="button"
+                    className={bjStyles.deal}
+                    disabled={!canAct(bettor.id)}
+                    onClick={confirmBet}
+                  >
+                    Valider · {bettor.name}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {allBetsLocked && (
+              <>
+                <p className={bjStyles.turn}>Toutes les mises sont posées sur le tapis</p>
+                <div className={bjStyles.actions}>
+                  <button type="button" onClick={() => setBetStep(Math.max(0, players.length - 1))}>
+                    Modifier
+                  </button>
+                  <button
+                    type="button"
+                    className={bjStyles.deal}
+                    onClick={startRound}
+                    disabled={(online && !isHost) || !Object.values(betDraft).some((v) => v > 0)}
+                  >
+                    Distribuer
+                  </button>
+                </div>
+                {online && !isHost && (
+                  <p className={bjStyles.consoleHint}>Seul l’hôte distribue les cartes.</p>
+                )}
+              </>
+            )}
+
             {!isTvMode() && (
               <p className={bjStyles.rulesHint}>
                 Sabot de {SHOE_DECKS} jeux, remélangé sous {SHOE_RESHUFFLE_AT} cartes
-                {table.reshuffled ? ' (remélangé cette manche)' : ''}. Split : paire (ou deux cartes
-                valant 10), jusqu’à {MAX_HANDS} mains.
+                {table.reshuffled ? ' (remélangé cette manche)' : ''}. Un joueur mise, puis le
+                suivant. Au jeu : un joueur à la fois jusqu’à Rester.
               </p>
             )}
           </div>

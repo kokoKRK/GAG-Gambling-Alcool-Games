@@ -435,27 +435,39 @@
   padding: 0.5rem 0.6rem;
 }
 
-.betPresets {
+.chipTray {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  justify-content: center;
+  align-items: center;
+  gap: 0.55rem;
 }
 
-.betPreset,
-.betPresetOn {
-  min-width: 3.4rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 12px;
-  border: 2px solid rgba(201, 162, 39, 0.4);
-  background: rgba(10, 10, 11, 0.65);
-  color: var(--ivory);
-  font-weight: 700;
+.chipBtn {
+  border: none;
+  background: transparent;
+  padding: 0.25rem;
+  border-radius: 50%;
+  line-height: 0;
+  min-width: 0 !important;
+  min-height: 0 !important;
 }
 
-.betPresetOn {
-  border-color: var(--brass-soft);
-  background: var(--felt-grad);
-  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.35);
+.chipBtn:disabled {
+  opacity: 0.35;
+}
+
+.chipBtn:focus-visible,
+.chipBtn:focus {
+  outline-offset: 6px;
+}
+
+.betSpotLive {
+  border-color: var(--brass-soft) !important;
+  box-shadow:
+    inset 0 0 12px rgba(0, 0, 0, 0.35),
+    0 0 0 2px rgba(201, 162, 39, 0.55),
+    0 0 18px rgba(201, 162, 39, 0.35);
 }
 
 .actions {
