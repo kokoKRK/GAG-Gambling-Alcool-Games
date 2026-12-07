@@ -139,7 +139,7 @@ export function RouletteTv() {
         status: `Misé ${total}/${maxBet} gorgées${ready[p.id] ? ' · prêt ✓' : ''}`,
         info: mine.map((b) => `${betLabel(b.bet)} : ${sipLabel(b.stake)}`),
         buttons: [
-          ...chips.map((n) => ({ id: `chip:${n}`, label: `Jeton ${n}`, tone: 'chip' as const, active: n === myChip })),
+          ...chips.map((n) => ({ id: `chip:${n}`, label: String(n), tone: 'chip' as const, active: n === myChip })),
           ...OUTSIDE.map((b) => ({ id: `bet:${betKey(b)}`, label: `${betLabel(b)} ×${multiplier(b)}`, tone: toneOf(b), disabled: full })),
           { id: 'numbers', label: 'Numéro plein… ×5', disabled: full },
           { id: 'clear', label: 'Annuler mes mises', tone: 'danger', disabled: mine.length === 0 },

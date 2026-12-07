@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { usePartyStore } from '../../core/party'
 import { sipLabel } from '../../core/sips'
 import {
@@ -18,6 +18,7 @@ import {
 } from '../../games/blackjack'
 import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
+import { Celebration } from '../../ui/Celebration'
 import { CardRow } from '../../ui/PlayingCard'
 import { hostId, nameOf, useSeated } from '../players'
 import styles from './table.module.css'
@@ -39,6 +40,7 @@ export function BlackjackTv() {
   const [game, setGame] = useState<BjState>(() => createBlackjack())
   const [choices, setChoices] = useState<Record<string, Choice>>({})
   const applied = useRef(false)
+  const [celebration, setCelebration] = useState<{ key: number; subtitle: string } | null>(null)
   const host = hostId(players)
 
   const online = players.filter((p) => p.online)
@@ -85,7 +87,18 @@ export function BlackjackTv() {
       byPlayer.set(r.pid, o)
     }
     applyRound([...byPlayer].map(([pid, o]) => ({ pid, ...o, reason: 'Blackjack' })))
-  }, [game, applyRound])
+    const naturals = game.results.filter((r) => r.outcome === 'blackjack')
+    if (naturals.length > 0) {
+      const subtitle = naturals.map((r) => `${nameOf(players, r.pid)} distribue ${sipLabel(r.win)}`).join(' · ')
+      setCelebration({ key: Date.now(), subtitle })
+    }
+  }, [game, applyRound, players])
+
+  useEffect(() => {
+    if (!celebration) return
+    const t = setTimeout(() => setCelebration(null), 3500)
+    return () => clearTimeout(t)
+  }, [celebration])
 
   const turnSeat = game.phase === 'playing' ? game.seats[game.turn] : undefined
 
@@ -142,6 +155,7 @@ export function BlackjackTv() {
       cards: hand.cards,
       info: [`Croupier : ${totalLabel(game.dealer)}`, ...others],
       buttons: game.phase === 'settled' ? [{ id: 'next', label: 'Manche suivante', tone: 'primary' }, ...extra] : [],
+      celebrate: game.phase === 'settled' && results.some((r) => r.outcome === 'blackjack') ? 'BLACKJACK !' : undefined,
     }
   }
 
@@ -170,7 +184,7 @@ export function BlackjackTv() {
       <div className={`felt ${styles.table}`}>
         <div className={styles.dealer}>
           <p className={styles.label}>Croupier {game.dealer.length > 0 && showHole ? `· ${totalLabel(game.dealer)}` : ''}</p>
-          {game.dealer.length > 0 ? <CardRow cards={game.dealer} hiddenFrom={showHole ? undefined : 1} size="lg" /> : <div className={styles.cardSlot} />}
+          {game.dealer.length > 0 ? <CardRow cards={game.dealer} hiddenFrom={showHole ? undefined : 1} size="lg" /> : <div className={styles.cardSlot}>21</div>}
           <p className={styles.rule}>Le croupier tire jusqu’à 17 · Blackjack = distribue 1,5×</p>
         </div>
 
@@ -179,31 +193,50 @@ export function BlackjackTv() {
             ? players.map((p) => {
                 const c = choices[p.id]
                 return (
-                  <div key={p.id} className={`${styles.seat} ${p.online ? '' : styles.offline}`} style={{ borderColor: p.color }}>
+                  <div key={p.id} className={`${styles.seat} ${p.online ? '' : styles.offline}`} style={{ '--seat': p.color } as CSSProperties}>
                     <p className={styles.seatName}>{p.name}</p>
-                    <p className={styles.seatBet}>{c === undefined ? '…' : c === 'pass' ? 'passe' : `🍺 ${c}`}</p>
+                    <div className={styles.seatBet}>
+                      {c === undefined ? (
+                        <span className={styles.waiting}>MISE…</span>
+                      ) : c === 'pass' ? (
+                        <span className="muted">passe</span>
+                      ) : (
+                        <span key={c} className={`${styles.chip} ${styles.chipBig}`}>
+                          {c}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )
               })
             : game.seats.map((seat) => {
                 const p = players.find((x) => x.id === seat.pid)
                 const results = game.results.filter((r) => r.pid === seat.pid)
+                const isTurn = turnSeat?.pid === seat.pid
+                const natural = results.some((r) => r.outcome === 'blackjack')
                 return (
                   <div
                     key={seat.pid}
-                    className={`${styles.seat} ${turnSeat?.pid === seat.pid ? styles.active : ''}`}
-                    style={{ borderColor: p?.color }}
+                    className={`${styles.seat} ${isTurn ? styles.active : ''} ${natural ? styles.natural : ''}`}
+                    style={{ '--seat': p?.color } as CSSProperties}
                   >
                     <p className={styles.seatName}>{p?.name ?? '?'}</p>
-                    {seat.hands.map((h, i) => (
-                      <div key={i} className={styles.hand}>
-                        <CardRow cards={h.cards} size="sm" dimmed={handValue(h.cards).total > 21} />
-                        <p className={styles.seatBet}>
-                          {totalLabel(h.cards)} · 🍺 {h.bet}
-                          {results[i] && <strong className={styles[`out_${results[i].outcome}`]}> {OUTCOME_LABEL[results[i].outcome]}</strong>}
-                        </p>
-                      </div>
-                    ))}
+                    {seat.hands.map((h, i) => {
+                      const bust = handValue(h.cards).total > 21
+                      const handTurn = isTurn && seat.hands.length > 1 && seat.active === i
+                      return (
+                        <div key={i} className={`${styles.hand} ${handTurn ? styles.handActive : ''} ${bust ? styles.handBust : ''}`}>
+                          <CardRow cards={h.cards} size={game.seats.length > 4 || seat.hands.length > 1 ? 'sm' : 'md'} dimmed={bust} />
+                          <div className={styles.seatBet}>
+                            <span className={styles.total}>{totalLabel(h.cards)}</span>
+                            <span className={styles.chip}>{h.bet}</span>
+                            {results[i] && (
+                              <strong className={`${styles.outcome} ${styles[`out_${results[i].outcome}`]}`}>{OUTCOME_LABEL[results[i].outcome]}</strong>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 )
               })}
@@ -256,6 +289,7 @@ export function BlackjackTv() {
           ↩ Salon
         </button>
       </aside>
+      {celebration && <Celebration key={celebration.key} title="BLACKJACK !" subtitle={celebration.subtitle} />}
     </div>
   )
 }

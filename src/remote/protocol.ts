@@ -36,6 +36,8 @@ export interface PhoneView {
   layout?: 'stack' | 'grid'
   /** Vrai quand c'est au joueur d'agir (vibre + surligne). */
   yourTurn?: boolean
+  /** Moment fort (ex. « BLACKJACK ! ») : grand panneau + vibration. */
+  celebrate?: string
 }
 
 export interface PhoneMate {

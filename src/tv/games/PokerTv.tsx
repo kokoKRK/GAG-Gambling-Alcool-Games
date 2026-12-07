@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { usePartyStore } from '../../core/party'
 import { sipLabel } from '../../core/sips'
 import {
@@ -167,7 +167,7 @@ export function PokerTv() {
               <div
                 key={seat.id}
                 className={`${styles.seat} ${current?.id === seat.id ? styles.active : ''} ${seat.folded ? styles.offline : ''} ${winners.has(seat.id) ? styles.winner : ''}`}
-                style={{ borderColor: p?.color }}
+                style={{ '--seat': p?.color } as CSSProperties}
               >
                 <p className={styles.seatName}>
                   {p?.name ?? seat.name}

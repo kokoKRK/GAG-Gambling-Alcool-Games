@@ -99,10 +99,14 @@ async function onMessage(msg: LinkMessage) {
     const env = await open<PhoneEnvelope>(key, msg.iv, msg.ct)
     if (!env || typeof env.seq !== 'number' || !env.view) return
     if (env.seq <= lastSeq) return
-    const turnStarted = env.view.yourTurn && !usePhoneStore.getState().envelope?.view.yourTurn
+    const prev = usePhoneStore.getState().envelope?.view
+    const turnStarted = env.view.yourTurn && !prev?.yourTurn
+    const celebrated = !!env.view.celebrate && env.view.celebrate !== prev?.celebrate
     lastSeq = env.seq
     usePhoneStore.setState({ envelope: env, status: 'joined' })
-    if (turnStarted) navigator.vibrate?.(120)
+    // iOS Safari n'expose pas navigator.vibrate : le flash visuel prend le relais.
+    if (celebrated) navigator.vibrate?.([90, 60, 90, 60, 400])
+    else if (turnStarted) navigator.vibrate?.([220, 90, 220])
   }
 }
 

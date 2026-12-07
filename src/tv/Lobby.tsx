@@ -29,7 +29,7 @@ export function Lobby() {
             status: 'Choisis le jeu (ou utilise la télécommande).',
             buttons: GAME_IDS.map((g) => ({
               id: `go:${g}`,
-              label: `${GAMES[g].emoji} ${GAMES[g].name}`,
+              label: GAMES[g].name,
               tone: 'primary' as const,
               disabled: !playable(g),
             })),

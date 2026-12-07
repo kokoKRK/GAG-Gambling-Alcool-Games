@@ -1,4 +1,6 @@
 .page {
+  position: relative;
+  z-index: 1;
   min-height: 100dvh;
   max-width: 34rem;
   margin: 0 auto;
@@ -9,16 +11,31 @@
 }
 .brand {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.6rem;
-  letter-spacing: 0.1em;
-  color: var(--brass-soft);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--sepia-dim);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.brand span {
+  display: inline-block;
+  padding: 0.05rem 0.55rem;
+  background: var(--amber);
+  color: #1a1006;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  transform: skewX(-10deg);
 }
 .title {
-  font-size: 1.9rem;
+  font-size: 2.2rem;
+  color: var(--sepia);
+  text-shadow: 0 0.2rem 1rem rgba(255, 138, 61, 0.35);
 }
 .lead {
-  color: var(--muted);
+  color: var(--sepia-dim);
 }
 .form {
   display: grid;
@@ -28,36 +45,48 @@
 .form label {
   display: grid;
   gap: 0.35rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.85rem;
+  color: var(--amber);
 }
 .form input:not([type='checkbox']) {
+  --cut: 0.6rem;
   font: inherit;
-  font-size: 1.2rem;
-  padding: 0.8rem 1rem;
-  border-radius: 0.8rem;
-  border: 2px solid var(--panel-line);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ivory);
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+  padding: 0.75rem 1rem;
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--panel-line);
+  background: rgba(10, 9, 8, 0.75);
+  color: var(--sepia);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 .form input:focus {
-  border-color: var(--brass-soft);
+  box-shadow: inset 0 0 0 2px var(--amber-soft);
   outline: none;
 }
 .form .check {
   display: flex;
   gap: 0.6rem;
   align-items: flex-start;
-  font-weight: 400;
+  font-family: var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  color: var(--sepia);
 }
 .check input {
   width: 1.4rem;
   height: 1.4rem;
-  accent-color: var(--brass);
+  accent-color: var(--amber);
   flex: none;
 }
 .form button {
-  font-size: 1.15rem;
-  padding: 0.9rem;
+  font-size: 1.2rem;
+  padding: 0.95rem;
 }
 .error {
   color: var(--danger);
@@ -69,7 +98,7 @@
   text-align: center;
 }
 .foot a {
-  color: var(--brass-soft);
+  color: var(--amber-soft);
 }
 
 /* --- Manette --- */
@@ -77,33 +106,74 @@
   transition: background 300ms;
 }
 .turn {
-  background: radial-gradient(ellipse 100% 60% at 50% 0%, rgba(232, 207, 122, 0.18), transparent 70%);
+  background: radial-gradient(ellipse 100% 55% at 50% 0%, rgba(255, 160, 60, 0.22), transparent 70%);
+}
+.turn .viewTitle {
+  color: var(--amber-soft);
+  animation: flicker 2.6s infinite;
+}
+/* Flash plein écran quand c'est ton tour (relais visuel de la vibration). */
+.turnFlash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 0.5rem var(--amber), inset 0 0 6rem rgba(255, 160, 60, 0.55);
+  animation: turn-flash 1.3s ease-out both;
+}
+@keyframes turn-flash {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  15% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .bar {
+  --cut: 0.7rem;
   display: flex;
   align-items: center;
   gap: 0.8rem;
   padding: 0.6rem 0.9rem;
-  border-radius: 999px;
-  border: 2px solid;
   background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--panel-line), inset 0.3rem 0 0 0 var(--seat, var(--amber));
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 .me {
   flex: 1;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 1.15rem;
+}
+.counter {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--sepia);
+}
+.counter small {
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  margin-right: 0.3rem;
 }
 .dot {
   display: inline-block;
-  width: 0.85rem;
-  height: 0.85rem;
-  border-radius: 50%;
+  width: 0.8rem;
+  height: 0.8rem;
+  transform: rotate(45deg);
   flex: none;
 }
 .viewTitle {
-  font-size: 1.8rem;
+  font-size: 2.1rem;
 }
 .status {
   font-size: 1.1rem;
-  color: var(--brass-soft);
+  color: var(--amber-soft);
   margin-top: -0.4rem;
 }
 .hand {
@@ -115,14 +185,16 @@
   font-size: 0.85rem;
 }
 .info {
+  --cut: 0.6rem;
   margin: 0;
   padding: 0.7rem 1rem;
   list-style: none;
-  border-radius: 0.8rem;
   background: var(--panel);
-  border: 1px solid var(--panel-line);
+  box-shadow: inset 0 0 0 1px var(--panel-line);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
   display: grid;
   gap: 0.2rem;
+  color: var(--sepia-dim);
 }
 .buttons {
   display: grid;
@@ -135,51 +207,74 @@
   gap: 0.35rem;
 }
 .grid .btn {
-  padding: 0.75rem 0;
-  border-radius: 0.5rem;
+  --cut: 0.3rem;
+  min-height: 2.9rem;
+  padding: 0.6rem 0;
   font-size: 1.05rem;
 }
 .grid .btn:last-child {
   grid-column: span 6;
 }
 .btn {
+  --cut: 0.6rem;
   appearance: none;
-  min-height: 3.4rem;
+  min-height: 3.6rem;
   padding: 0.7rem 0.6rem;
-  border-radius: 1rem;
-  border: 2px solid var(--panel-line);
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--ivory);
-  font-weight: 700;
-  font-size: 1.05rem;
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--panel-line);
+  background: linear-gradient(180deg, #2a2622, #171513);
+  color: var(--sepia);
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 1.1rem;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 100ms, background 150ms;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  transition: transform 100ms, background 150ms, filter 150ms;
+  animation: pop-in 260ms var(--ease) both;
 }
 .btn:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.95);
+  filter: brightness(1.3);
 }
 .btn:disabled {
   opacity: 0.35;
 }
 .tone_primary {
   grid-column: span 2;
-  background: linear-gradient(180deg, #f0d98a 0%, var(--brass) 60%, #9a7a14 100%);
-  color: #1b1405;
-  border-color: transparent;
-  font-size: 1.2rem;
+  background: linear-gradient(180deg, #ffd08a 0%, var(--amber) 45%, #c47a1c 100%);
+  box-shadow: none;
+  color: #1a1006;
+  font-size: 1.3rem;
 }
 .tone_danger {
-  border-color: rgba(228, 106, 94, 0.6);
-  color: #ffd2cc;
+  box-shadow: inset 0 0 0 2px rgba(255, 74, 61, 0.65);
+  color: #ffcabe;
 }
+/* Jetons de mise */
 .tone_chip {
-  border-radius: 999px;
-  border-style: dashed;
-  border-color: var(--brass-soft);
-  color: var(--brass-soft);
-  font-family: var(--font-display);
-  font-size: 1.3rem;
+  clip-path: none;
+  aspect-ratio: 1;
+  min-height: 0;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 1.5rem;
+  letter-spacing: 0;
+  color: #1a1006;
+  background:
+    radial-gradient(circle, #fff1d6 0 50%, transparent 51%),
+    repeating-conic-gradient(var(--amber) 0 30deg, #3a2a18 30deg 45deg);
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.5),
+    0 0.3rem 0.6rem rgba(0, 0, 0, 0.6);
+}
+.buttons:has(.tone_chip) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.buttons:has(.tone_chip) .btn:not(.tone_chip) {
+  grid-column: 1 / -1;
 }
 .tone_red {
   background: var(--red);
@@ -191,29 +286,31 @@
   background: var(--green);
 }
 .activeBtn {
-  outline: 3px solid var(--ivory);
-  outline-offset: 2px;
+  box-shadow: inset 0 0 0 3px var(--amber-soft), inset 0 0 1.4rem rgba(255, 176, 74, 0.4);
 }
 .tone_chip.activeBtn {
-  background: var(--brass);
-  color: #1b1405;
-  border-style: solid;
+  transform: scale(1.1) translateY(-0.2rem);
+  box-shadow:
+    0 0 0 3px var(--amber-soft),
+    0 0 1.4rem rgba(255, 176, 74, 0.8);
 }
 
 .give {
+  --cut: 0.8rem;
   padding: 0.9rem 1rem;
-  border-radius: 1rem;
-  background: rgba(123, 216, 143, 0.12);
-  border: 2px solid rgba(123, 216, 143, 0.6);
+  background: linear-gradient(180deg, rgba(155, 220, 122, 0.16), rgba(10, 9, 8, 0.75));
+  box-shadow: inset 0 0 0 2px rgba(155, 220, 122, 0.6);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
   display: grid;
   gap: 0.5rem;
   animation: pop-in 300ms var(--ease) both;
 }
 .give h2 {
-  font-size: 1.2rem;
+  font-size: 1.3rem;
+  color: var(--success);
 }
 .give p {
-  color: var(--muted);
+  color: var(--sepia-dim);
   font-size: 0.9rem;
 }
 .mates {
@@ -222,25 +319,32 @@
   gap: 0.5rem;
 }
 .mate {
+  --cut: 0.5rem;
   appearance: none;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.7rem;
-  border-radius: 0.8rem;
-  border: 2px solid;
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--ivory);
-  font-weight: 700;
-  font-size: 1rem;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 0;
+  box-shadow: inset 0.3rem 0 0 0 var(--seat), inset 0 0 0 1px rgba(233, 220, 194, 0.2);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--sepia);
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 1.05rem;
   cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 .mate:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
+  background: rgba(155, 220, 122, 0.25);
 }
 
 .footer {
   margin-top: auto;
+  padding: 0.5rem 0.8rem;
+  background: rgba(10, 9, 8, 0.8);
   display: flex;
   justify-content: space-between;
   color: var(--muted);
@@ -250,7 +354,7 @@
   appearance: none;
   border: 0;
   background: none;
-  color: var(--brass-soft);
+  color: var(--amber-soft);
   text-decoration: underline;
   cursor: pointer;
 }

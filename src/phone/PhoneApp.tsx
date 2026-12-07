@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { sipLabel } from '../core/sips'
 import { usePhoneStore } from '../remote/phoneStore'
 import { GIVE_PREFIX, readJoinCode, type PhoneButton } from '../remote/protocol'
+import { Celebration } from '../ui/Celebration'
 import { CardRow } from '../ui/PlayingCard'
+import { Skyline } from '../ui/Skyline'
 import styles from './phone.module.css'
 
 /** Le téléphone = manette. Rejoint la télé avec un code (QR), sans compte. */
@@ -10,9 +12,12 @@ export function PhoneApp() {
   const status = usePhoneStore((s) => s.status)
   const envelope = usePhoneStore((s) => s.envelope)
 
-  if (status === 'idle' || status === 'refused') return <JoinForm />
-  if (status === 'joining' || !envelope) return <Connecting />
-  return <Controller />
+  return (
+    <>
+      <Skyline />
+      {status === 'idle' || status === 'refused' ? <JoinForm /> : status === 'joining' || !envelope ? <Connecting /> : <Controller />}
+    </>
+  )
 }
 
 function JoinForm() {
@@ -31,7 +36,7 @@ function JoinForm() {
 
   return (
     <main className={styles.page}>
-      <p className={styles.brand}>GAG</p>
+      <p className={styles.brand}><span>GAG</span> casino</p>
       <h1 className={styles.title}>Rejoindre la partie</h1>
       <p className={styles.lead}>Ton téléphone devient ta manette : tes mises, tes cartes, tes gorgées.</p>
       <form className={styles.form} onSubmit={submit}>
@@ -72,7 +77,7 @@ function Connecting() {
   const leave = usePhoneStore((s) => s.leave)
   return (
     <main className={styles.page}>
-      <p className={styles.brand}>GAG</p>
+      <p className={styles.brand}><span>GAG</span> casino</p>
       <h1 className={styles.title}>Connexion à la télé…</h1>
       <p className={styles.lead}>
         Salon <strong>{code}</strong>
@@ -100,20 +105,26 @@ function Controller() {
 
   return (
     <main className={`${styles.page} ${styles.controller} ${view.yourTurn ? styles.turn : ''}`} aria-live="polite">
-      <header className={styles.bar} style={{ borderColor: envelope.color }}>
+      <header className={styles.bar} style={{ '--seat': envelope.color } as CSSProperties}>
         <span className={styles.dot} style={{ background: envelope.color }} />
         <strong className={styles.me}>{envelope.name}</strong>
-        <span title="Gorgées bues">🍺 {envelope.drunk}</span>
-        <span title="Gorgées distribuées">👉 {envelope.given}</span>
+        <span className={styles.counter} title="Gorgées bues">
+          <small>BU</small>
+          {envelope.drunk}
+        </span>
+        <span className={styles.counter} title="Gorgées distribuées">
+          <small>DONNÉ</small>
+          {envelope.given}
+        </span>
       </header>
 
       {envelope.toGive > 0 && (
         <section className={styles.give} aria-labelledby="give-title">
-          <h2 id="give-title">🎁 Tu as {sipLabel(envelope.toGive)} à distribuer</h2>
+          <h2 id="give-title">Tu as {sipLabel(envelope.toGive)} à distribuer</h2>
           <p>Touche un joueur pour lui faire boire une gorgée.</p>
           <div className={styles.mates}>
             {envelope.mates.map((m) => (
-              <button key={m.id} type="button" className={styles.mate} style={{ borderColor: m.color }} onClick={() => void press(`${GIVE_PREFIX}${m.id}`)}>
+              <button key={m.id} type="button" className={styles.mate} style={{ '--seat': m.color } as CSSProperties} onClick={() => void press(`${GIVE_PREFIX}${m.id}`)}>
                 <span className={styles.dot} style={{ background: m.color }} /> {m.name}
               </button>
             ))}
@@ -121,13 +132,18 @@ function Controller() {
         </section>
       )}
 
+      {view.yourTurn && <div key={view.title} className={styles.turnFlash} aria-hidden />}
+      {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} />}
+
       <h1 className={styles.viewTitle}>{view.title}</h1>
       {view.status && <p className={styles.status}>{view.status}</p>}
 
       {view.cards && view.cards.length > 0 && (
         <div className={styles.hand}>
           {view.cardsLabel && <p className={styles.cardsLabel}>{view.cardsLabel}</p>}
-          <CardRow cards={view.cards} size="lg" />
+          <div className="felt cut" style={{ border: 0, padding: '1rem 0.8rem', width: '100%', display: 'grid', justifyItems: 'center' }}>
+            <CardRow cards={view.cards} size="lg" />
+          </div>
         </div>
       )}
 

@@ -85,4 +85,32 @@ describe('blackjack', () => {
     s = playDealer(s)
     expect(s.results[0]).toMatchObject({ outcome: 'bust', drink: 1 })
   })
+
+  it('re-split jusqu’à 4 mains, pas plus', () => {
+    // A : 8,8 ; croupier 10,9 ; puis que des 8
+    let s = deal(rigged(['8', '10', '8', '9', '8', '8', '8', '8', '8', '8']), { A: 1 })
+    s = act(s, 'A', 'split')
+    s = act(s, 'A', 'split')
+    s = act(s, 'A', 'split')
+    expect(s.seats[0].hands).toHaveLength(4)
+    expect(legalActions(s, 'A')).not.toContain('split')
+  })
+
+  it('tirer autant qu’on veut tant qu’on ne dépasse pas 21', () => {
+    // A : 2,2 ; croupier 10,9 ; puis que des 2 (sabot truqué)
+    let s = deal(rigged(['2', '10', '2', '9']), { A: 1 })
+    for (let i = 0; i < 6; i++) s = act(s, 'A', 'hit')
+    expect(s.seats[0].hands[0].cards).toHaveLength(8)
+    expect(s.phase).toBe('playing')
+  })
+
+  it('doubler après un split, puis une seule carte', () => {
+    let s = deal(rigged(['5', '10', '5', '9', '6', '6', '10', '10']), { A: 1 })
+    s = act(s, 'A', 'split')
+    expect(legalActions(s, 'A')).toContain('double')
+    s = act(s, 'A', 'double')
+    expect(s.seats[0].hands[0]).toMatchObject({ doubled: true, done: true, bet: 2 })
+    expect(s.seats[0].hands[0].cards).toHaveLength(3)
+    expect(s.seats[0].active).toBe(1)
+  })
 })

@@ -1,12 +1,17 @@
 import { usePartyStore } from '../core/party'
+import { Skyline } from '../ui/Skyline'
 import styles from './tv.module.css'
 
 export function Welcome() {
   const confirmAge = usePartyStore((s) => s.confirmAge)
   return (
+    <>
+    <Skyline />
     <div className={styles.welcome}>
-      <p className={styles.kicker}>Gambling Alcool Games</p>
-      <h1 className={styles.hero}>GAG</h1>
+      <div className={styles.heroWrap}>
+        <h1 className={styles.hero}>GAG</h1>
+        <p className={styles.heroSub}>Gambling Alcool Games</p>
+      </div>
       <p className={styles.tagline}>Le casino de soirée où l’on mise des gorgées, pas de l’argent.</p>
       <div className={`panel ${styles.ageBox}`}>
         <p>
@@ -18,5 +23,6 @@ export function Welcome() {
         </button>
       </div>
     </div>
+    </>
   )
 }

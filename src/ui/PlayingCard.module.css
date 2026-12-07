@@ -1,7 +1,9 @@
 .row {
   display: flex;
   gap: 0.35em;
-  flex-wrap: nowrap;
+}
+.fan > * + * {
+  margin-left: calc(var(--w) * -0.55);
 }
 
 .card {
@@ -9,48 +11,111 @@
   position: relative;
   width: var(--w);
   height: calc(var(--w) * 1.4);
-  border-radius: calc(var(--w) * 0.1);
-  background: linear-gradient(160deg, #fffdf7 0%, #efe6d2 100%);
-  color: #16181b;
-  box-shadow: 0 0.25rem 0.8rem rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-  font-family: var(--font-display);
-  animation: deal-in 420ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 110ms);
   flex: none;
+  perspective: 40rem;
+  animation: deal-in 520ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 140ms);
 }
 .sm {
-  --w: 2.8rem;
+  --w: 2.9rem;
 }
 .lg {
   --w: 5.6rem;
 }
-.red {
-  color: #c0302a;
-}
 .dim {
-  filter: grayscale(0.7) brightness(0.6);
+  filter: grayscale(0.8) brightness(0.55);
+  transition: filter 400ms;
+}
+
+/* Arrive du sabot (en haut à droite), en tournoyant. */
+@keyframes deal-in {
+  0% {
+    opacity: 0;
+    transform: translate(9rem, -7rem) rotate(-35deg) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 650ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.flipped {
+  transform: rotateY(180deg);
+}
+
+.face,
+.back {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--w) * 0.09);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 0.3rem 0.9rem rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.face {
+  background:
+    radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255, 255, 255, 0.6), transparent 60%),
+    linear-gradient(160deg, #f8f0de 0%, #e6d6b6 100%);
+  color: #17181b;
+  font-family: var(--font-display);
+}
+.red {
+  color: #b02a22;
 }
 
 .corner {
   position: absolute;
-  top: 0.35em;
-  left: 0.4em;
-  font-size: calc(var(--w) * 0.24);
-  line-height: 1;
-  font-weight: 800;
+  top: 0.3em;
+  left: 0.35em;
+  font-size: calc(var(--w) * 0.23);
+  line-height: 0.95;
+  font-weight: 700;
   text-align: center;
+}
+.cornerBottom {
+  top: auto;
+  left: auto;
+  bottom: 0.3em;
+  right: 0.35em;
+  transform: rotate(180deg);
 }
 .pip {
   position: absolute;
-  right: 0.2em;
-  bottom: 0.05em;
-  font-size: calc(var(--w) * 0.62);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--w) * 0.55);
   line-height: 1;
 }
 
 .back {
+  transform: rotateY(180deg);
+  display: grid;
+  place-items: center;
   background:
-    repeating-linear-gradient(45deg, rgba(232, 207, 122, 0.25) 0 2px, transparent 2px 8px),
-    linear-gradient(160deg, #7a2232 0%, #4a1019 100%);
-  border: calc(var(--w) * 0.06) solid #f4ecdc;
+    repeating-linear-gradient(45deg, rgba(240, 168, 58, 0.22) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(240, 168, 58, 0.12) 0 2px, transparent 2px 7px),
+    linear-gradient(160deg, #3a1d16 0%, #1b0e0b 100%);
+  border: calc(var(--w) * 0.055) solid #e9dcc2;
+}
+.back span {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(var(--w) * 0.24);
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  padding: 0.1em 0.3em;
+  border: 2px solid var(--amber);
+  background: rgba(13, 12, 11, 0.85);
+  transform: rotate(-12deg);
 }

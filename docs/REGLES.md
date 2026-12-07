@@ -12,7 +12,7 @@
 ## Blackjack
 
 - Sabot de 6 jeux, le croupier tire jusqu’à 17 (reste sur 17 souple).
-- Tirer, rester, doubler (2 premières cartes), séparer deux cartes de même valeur (jusqu’à 4 mains ; As séparés : une carte chacun).
+- Tirer autant de fois que tu veux (tant que tu ne dépasses pas 21), rester, doubler sur 2 cartes (aussi après un split : tu reçois une seule carte et ta main s’arrête), séparer deux cartes de même valeur, re-séparer jusqu’à 4 mains au total (As séparés : une carte chacun).
 - Gagné : distribue ta mise. **Blackjack** : distribue 1,5× (arrondi au-dessus). Égalité : rien. Perdu ou sauté : bois ta mise (doublée si tu as doublé).
 
 ## Roulette

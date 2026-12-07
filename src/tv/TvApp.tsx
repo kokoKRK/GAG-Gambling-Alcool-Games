@@ -6,6 +6,7 @@ import { PokerTv } from './games/PokerTv'
 import { RouletteTv } from './games/RouletteTv'
 import { Lobby } from './Lobby'
 import { Recap } from './Recap'
+import { Skyline } from '../ui/Skyline'
 import { SipFeed } from './SipFeed'
 import { TopBar } from './TopBar'
 import { useTvRemote } from './useTvRemote'
@@ -30,6 +31,8 @@ export function TvApp() {
   if (!ageOk) return <Welcome />
 
   return (
+    <>
+    <Skyline />
     <div className={styles.shell}>
       <TopBar />
       <main className={styles.main}>
@@ -41,5 +44,6 @@ export function TvApp() {
       </main>
       <SipFeed />
     </div>
+    </>
   )
 }

@@ -19,9 +19,9 @@ export type GameId = 'blackjack' | 'roulette' | 'poker'
 export type Screen = 'lobby' | GameId | 'recap'
 
 export const GAMES: Record<GameId, { name: string; emoji: string; min: number; pitch: string }> = {
-  blackjack: { name: 'Blackjack', emoji: '🂡', min: 1, pitch: 'Bats le croupier sans dépasser 21.' },
-  roulette: { name: 'Roulette', emoji: '🎡', min: 1, pitch: 'Rouge, noir, douzaine ou numéro plein.' },
-  poker: { name: 'Poker', emoji: '♠', min: 2, pitch: "Texas Hold'em, cartes cachées sur ton téléphone." },
+  blackjack: { name: 'Blackjack', emoji: '21', min: 1, pitch: 'Bats le croupier sans dépasser 21.' },
+  roulette: { name: 'Roulette', emoji: '36', min: 1, pitch: 'Rouge, noir, douzaine ou numéro plein.' },
+  poker: { name: 'Poker', emoji: 'A♠', min: 2, pitch: "Texas Hold'em, cartes cachées sur ton téléphone." },
 }
 
 export const BET_LIMITS = [3, 5, 10] as const
