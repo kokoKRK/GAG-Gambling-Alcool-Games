@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activeHandOf,
   canDouble,
   canSplit,
   createShoe,
@@ -225,6 +226,20 @@ describe('blackjack split', () => {
     expect(table.activeSeat).toBe(1)
     table = playerStand(table)
     expect(table.phase).toBe('dealer')
+  })
+
+  it('après stand sur main 1 du split, joue encore la main 2 (pas le joueur suivant)', () => {
+    let table = playing([[hand(['9', '9'], 10)], [hand(['5', '6'], 10)]], ['2', '3'])
+    table = playerSplit(table)
+    expect(table.seats[0].hands).toHaveLength(2)
+    expect(table.seats[0].activeHand).toBe(0)
+    table = playerHit(table) // 9+2
+    table = playerStand(table)
+    expect(table.phase).toBe('playing')
+    expect(table.activeSeat).toBe(0)
+    expect(table.seats[0].activeHand).toBe(1)
+    expect(table.seats[0].hands[1].done).toBe(false)
+    expect(activeHandOf(table)?.cards.map((c) => c.rank)).toEqual(['9'])
   })
 
   it('règle une entrée de résultat par main', () => {

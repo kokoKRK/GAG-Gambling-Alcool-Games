@@ -198,6 +198,17 @@ function dealTwoToHand(
 }
 
 /**
+ * Prochaine main jouable sur un siège, en avant seulement (jamais revenir en arrière
+ * après un split : main 0 terminée → main 1, etc.).
+ */
+function nextHandIndex(seat: BlackjackSeat, fromInclusive: number): number {
+  for (let i = Math.max(0, fromInclusive); i < seat.hands.length; i += 1) {
+    if (!seat.hands[i].done) return i
+  }
+  return -1
+}
+
+/**
  * Trouve la prochaine main à jouer à partir du joueur actif (inclus), sinon passe au croupier.
  * Les cartes d'un joueur (siège) ne sont tirées que lorsqu'arrive son tour — pas entre deux
  * mains issues d'un split (déjà servies).
@@ -211,10 +222,14 @@ function advance(
     const seat = table.seats[s]
     if (seat.bet <= 0) continue
 
-    // Main déjà en cours / splittée avec cartes, pas encore terminée
-    let h = seat.hands.findIndex((x) => !x.done && x.cards.length > 0)
-    // Sinon main vide = ce siège n'a pas encore été servi (donne séquentielle)
-    if (h === -1) h = seat.hands.findIndex((x) => !x.done && x.cards.length === 0)
+    // Même siège : si la main courante est finie, démarrer à la suivante (pas findIndex 0)
+    const from =
+      s === table.activeSeat && seat.hands[seat.activeHand]?.done
+        ? seat.activeHand + 1
+        : s === table.activeSeat
+          ? seat.activeHand
+          : 0
+    const h = nextHandIndex(seat, from)
     if (h === -1) continue
 
     const changedSeat = s !== table.activeSeat
@@ -231,17 +246,9 @@ function advance(
     let deck = table.deck
     let reshuffled = table.reshuffled
     const hand = seats[s].hands[h]
-    // Ne servir 2 cartes que pour une vraie première donne de siège (main vide).
-    // Les mains de split ont déjà leurs cartes — ne jamais les « re-deal ».
+    // Première donne du siège uniquement (main vide, pas un split)
     const justDealt = hand.cards.length === 0 && !hand.fromSplit
-    if (hand.cards.length === 0 && hand.fromSplit) {
-      // Sécurité : une main splittée vide reçoit une carte (ne devrait pas arriver)
-      const d = drawOne(deck, table.shoeDecks, random)
-      deck = d.deck
-      reshuffled = reshuffled || d.reshuffled
-      hand.cards.push(d.card)
-      finalizeHand(hand)
-    } else if (justDealt) {
+    if (justDealt) {
       const dealt = dealTwoToHand(hand, [...deck], table.shoeDecks, random)
       deck = dealt.deck
       reshuffled = reshuffled || dealt.reshuffled
@@ -254,10 +261,14 @@ function advance(
       seats,
       activeSeat: s,
       phase: 'playing',
-      message: justDealt && changedSeat ? 'Prochain joueur — cartes distribuées' : message,
+      message:
+        justDealt && changedSeat
+          ? 'Prochain joueur — cartes distribuées'
+          : h > 0 && s === table.activeSeat
+            ? `Main ${h + 1} — à toi`
+            : message,
     }
 
-    // 21 / bust / As splittés : enchaîner sans laisser la main « fantôme »
     if (hand.done) {
       return advance({ ...next, activeSeat: s }, hand.busted ? 'Bust !' : '21 !', random)
     }
@@ -280,17 +291,23 @@ export function dealInitial(table: BlackjackTable, random: RandomFn = Math.rando
     activeHand: 0,
     hands: s.bet > 0 ? [newHand(s.bet)] : [],
   }))
-  const dealer: Card[] = []
 
+  // Joueur d'abord, puis croupier (suspense + ordre TV)
+  const first = seats.findIndex((s) => s.bet > 0)
+  if (first >= 0) {
+    const dealt = dealTwoToHand(seats[first].hands[0], deck, table.shoeDecks, random)
+    deck = dealt.deck
+    if (dealt.reshuffled) reshuffled = true
+  }
+
+  const dealer: Card[] = []
   const pull = () => {
     const d = drawOne(deck, table.shoeDecks, random)
     deck = d.deck
     if (d.reshuffled) reshuffled = true
     return d.card
   }
-
-  // Croupier d'abord (ouverte + trouée), puis le 1er joueur sera servi dans advance
-  dealer.push(pull(), pull())
+  if (first >= 0) dealer.push(pull(), pull())
 
   const anyBet = seats.some((s) => s.bet > 0)
   const base: BlackjackTable = {
@@ -299,21 +316,29 @@ export function dealInitial(table: BlackjackTable, random: RandomFn = Math.rando
     reshuffled,
     seats,
     dealer,
-    activeSeat: 0,
+    activeSeat: Math.max(0, first),
     phase: anyBet ? 'playing' : 'settled',
     message: reshuffled ? 'Sabot remélangé — à vous de jouer' : 'À vous de jouer',
     results: [],
   }
-  return anyBet ? advance(base, base.message, random) : base
+  if (!anyBet) return base
+  // Si le 1er a déjà 21, enchaîner ; sinon rester sur sa main (déjà servie)
+  if (seats[first]?.hands[0]?.done) {
+    return advance({ ...base, activeSeat: first }, '21 !', random)
+  }
+  return base
 }
 
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
 
-/** Index de la prochaine main jouable sur un siège, ou -1. */
-function firstPlayableHandIndex(seat: BlackjackSeat): number {
-  return seat.hands.findIndex((h) => !h.done && h.cards.length > 0)
+/** Index de la prochaine main jouable (cartes présentes), en avant depuis `from`. */
+function firstPlayableHandIndex(seat: BlackjackSeat, from = 0): number {
+  for (let i = Math.max(0, from); i < seat.hands.length; i += 1) {
+    if (!seat.hands[i].done && seat.hands[i].cards.length > 0) return i
+  }
+  return -1
 }
 
 /** Main en cours de jeu (ou undefined si aucune action possible). */
@@ -323,8 +348,10 @@ export function activeHandOf(table: BlackjackTable): BlackjackHand | undefined {
   if (!seat || seat.bet <= 0) return undefined
   const hand = seat.hands[seat.activeHand]
   if (hand && !hand.done && hand.cards.length > 0) return hand
-  const idx = firstPlayableHandIndex(seat)
-  return idx >= 0 ? seat.hands[idx] : undefined
+  const idx = firstPlayableHandIndex(seat, seat.activeHand)
+  if (idx >= 0) return seat.hands[idx]
+  const any = firstPlayableHandIndex(seat, 0)
+  return any >= 0 ? seat.hands[any] : undefined
 }
 
 /** Split possible : 2 cartes de même rang (ou deux cartes valant 10), moins de 4 mains. */
@@ -356,11 +383,14 @@ function cloneSeats(table: BlackjackTable): BlackjackSeat[] {
   }))
 }
 
-/** Aligne activeHand sur une main jouable avant d'agir. */
+/** Aligne activeHand sur une main jouable avant d'agir (ne recule jamais). */
 function withPlayableHand(table: BlackjackTable): BlackjackTable {
   const seat = table.seats[table.activeSeat]
   if (!seat) return table
-  const idx = firstPlayableHandIndex(seat)
+  const cur = seat.hands[seat.activeHand]
+  if (cur && !cur.done && cur.cards.length > 0) return table
+  let idx = firstPlayableHandIndex(seat, seat.activeHand)
+  if (idx < 0) idx = firstPlayableHandIndex(seat, 0)
   if (idx < 0 || idx === seat.activeHand) return table
   return {
     ...table,

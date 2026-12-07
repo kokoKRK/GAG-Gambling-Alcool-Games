@@ -344,9 +344,13 @@ export function BlackjackTable() {
           ? 'Le croupier joue'
           : 'Manche terminée'
 
-  const dealIdxPlayer = (_seatIndex: number, handIndex: number, cardIndex: number) =>
-    handIndex * 4 + cardIndex
-  const dealIdxDealer = (cardIndex: number) => cardIndex
+  // Joueur d'abord (0,1), croupier ensuite (2,3) — aligné sur dealInitial
+  const firstDealtSeat = table.seats.findIndex((s) => s.hands.some((h) => h.cards.length > 0))
+  const dealIdxPlayer = (seatIndex: number, handIndex: number, cardIndex: number) => {
+    const order = firstDealtSeat < 0 ? seatIndex : seatIndex - firstDealtSeat
+    return Math.max(0, order) * 10 + handIndex * 4 + cardIndex
+  }
+  const dealIdxDealer = (cardIndex: number) => 2 + cardIndex
 
   return (
     <div className={`${styles.wrap} ${bjStyles.immersiveWrap}`}>
@@ -496,12 +500,16 @@ export function BlackjackTable() {
                     className={`${bjStyles.seat} ${seatActive ? bjStyles.seatActive : ''}`}
                     style={seatStyle}
                   >
-                    <div className={bjStyles.hands}>
+                    <div
+                      className={`${bjStyles.hands} ${seat.hands.length >= 2 ? bjStyles.handsStack : ''}`}
+                    >
                       {seat.hands.map((hand, handIndex) => {
                         const hv = handValue(hand.cards)
                         const current = playActive && handIndex === seat.activeHand
                         const waitingCards =
                           table.phase === 'playing' && hand.cards.length === 0 && seat.bet > 0
+                        const stackCards = hand.cards.length > 2 || seat.hands.length > 2
+                        const stackTight = hand.cards.length > 3 || seat.hands.length > 3
                         return (
                           <div
                             key={handIndex}
@@ -515,7 +523,16 @@ export function BlackjackTable() {
                             {waitingCards ? (
                               <p className={bjStyles.waiting}>En attente de tour</p>
                             ) : (
-                              <div className={`${styles.cards} ${bjStyles.playerCards}`}>
+                              <div
+                                className={[
+                                  styles.cards,
+                                  bjStyles.playerCards,
+                                  stackCards ? bjStyles.cardsStack : '',
+                                  stackTight ? bjStyles.cardsStackTight : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                              >
                                 {hand.cards.map((c, i) => (
                                   <DealtCard
                                     key={`${seat.playerId}-${handIndex}-${i}-${c.rank}${c.suit}`}

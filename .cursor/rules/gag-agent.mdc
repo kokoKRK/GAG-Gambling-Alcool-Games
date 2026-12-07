@@ -24,3 +24,9 @@ alwaysApply: true
 ## Itération sur les prompts
 - Si l’utilisateur corrige un comportement récurrent (push, langue, TV, économie…), **mets à jour** `.cursor/rules/` dans le même commit plutôt que de seulement s’excuser.
 - Une règle = un sujet ; garde-les courtes et actionnables.
+- Quand l’utilisateur dit **« réitère »** / **« jusqu’à un résultat convenable »** : boucler toi-même (corriger → tester → ajuster) sans redemander validation à chaque micro-étape ; ne t’arrêter que quand le build/tests passent et que le comportement demandé est couvert.
+
+## Blackjack TV
+- Après un split : enchaîner **toutes** les mains du siège (main 2, 3…) avant le joueur suivant — ne jamais sauter une main non `done`.
+- Donne visuelle : joueur d’abord, croupier ensuite ; animations carte (vol + flip 3D) assez lentes pour être lisibles à la TV.
+- Split / >2 cartes : superposer les cartes (overlap) pour qu’elles restent visibles sans scroll.

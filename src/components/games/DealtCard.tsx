@@ -42,8 +42,8 @@ export function DealtCard({ card, hidden, small, skin, dealIndex = 0, shoeRef }:
   useEffect(() => {
     setFaceUp(false)
     if (hidden) return
-    // Arrive cachée, puis flip (délai = trajet + suspense)
-    const t = window.setTimeout(() => setFaceUp(true), dealIndex * 160 + 520)
+    // Trajet plus lent + suspense avant le retournement
+    const t = window.setTimeout(() => setFaceUp(true), dealIndex * 280 + 980)
     return () => window.clearTimeout(t)
   }, [card.rank, card.suit, hidden, dealIndex])
 
@@ -51,7 +51,7 @@ export function DealtCard({ card, hidden, small, skin, dealIndex = 0, shoeRef }:
     ? ({
         '--from-x': `${Math.round(offset.x)}px`,
         '--from-y': `${Math.round(offset.y)}px`,
-        animationDelay: `${dealIndex * 160}ms`,
+        animationDelay: `${dealIndex * 280}ms`,
       } as CSSProperties)
     : undefined
 
@@ -59,7 +59,7 @@ export function DealtCard({ card, hidden, small, skin, dealIndex = 0, shoeRef }:
 
   return (
     <div ref={ref} className={offset ? styles.dealt : styles.dealtPending} style={style}>
-      <CardView card={card} hidden={showBack} small={small} skin={skin} dealIndex={0} />
+      <CardView card={card} hidden={showBack} small={small} skin={skin} skipDealAnim />
     </div>
   )
 }
