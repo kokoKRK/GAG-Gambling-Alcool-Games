@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { TV_START_GORGES, gorgeLabel } from '../lib/tvEconomy'
 import { usePartyStore, type GameId } from '../store/partyStore'
+import { usePhonePlayerIds } from '../remote/usePhoneViews'
+import { PhoneInvite } from './PhoneInvite'
 import styles from './TvParty.module.css'
 
 const PRESETS = [
@@ -45,6 +47,7 @@ export function TvParty() {
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
   const setStartingChips = usePartyStore((s) => s.setStartingChips)
   const [name, setName] = useState('')
+  const phoneIds = usePhonePlayerIds()
 
   // Banque TV = 15 gorgées
   useEffect(() => {
@@ -97,11 +100,15 @@ export function TvParty() {
       <div className={styles.body}>
         <section className={styles.section} aria-labelledby="tv-seats">
           <h2 id="tv-seats">Joueurs ({players.length}/8)</h2>
+          <PhoneInvite />
           <div className={styles.seats}>
             {players.map((p) => (
               <div key={p.id} className={styles.seat}>
                 <div>
-                  <div className={styles.seatName}>{p.name}</div>
+                  <div className={styles.seatName}>
+                    {phoneIds.has(p.id) && <span aria-label="joue sur téléphone">📱 </span>}
+                    {p.name}
+                  </div>
                   <div className={styles.seatMeta}>{gorgeLabel(p.coins)}</div>
                 </div>
                 <button

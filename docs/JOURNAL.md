@@ -48,3 +48,9 @@ Vite · React · TypeScript · Zustand · Framer Motion · Vitest · GitHub Acti
 ## Prochaine vague (voir ROADMAP)
 
 Rooms réseau, thèmes, stats export JSON, plus de règles maison configurables, UI boutique et persistance du portefeuille.
+
+## Itération 2026-12-07 — téléphones manettes + correctifs
+
+- Téléphone = manette (QR code, sans compte), canal chiffré de bout en bout, blackjack / roulette / poker jouables depuis le téléphone. Les cartes du poker restent sur le téléphone, jamais sur la TV avant l'abattage.
+- Correctifs : reset GAG$ de minuit qui remettait tout le monde à 500 « gorgées » en mode TV ; roulette et poker calibrés en GAG$ (jetons 5–100, blindes 10/20) alors que la banque TV est de 15 gorgées ; perte roulette/poker = 1 gorgée au lieu de la mise perdue ; couleur de joueur en double après un retrait ; poker qui ignorait les joueurs arrivés en cours de soirée ; bouton « Annuler » de la roulette qui recevait l'événement clic comme joueur ; mises simultanées perdues (état périmé) ; lien « Aller au contenu » qui prenait le focus télécommande.
+- Retrait de `TvOnlyGate` : un téléphone/PC n'est plus bloqué, il devient manette.

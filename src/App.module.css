@@ -8,20 +8,7 @@
     #050806;
 }
 
-.skip {
-  position: absolute;
-  left: -999px;
-  top: 0;
-  background: var(--brass);
-  color: var(--ink);
-  padding: 0.5rem 0.75rem;
-  z-index: 100;
-}
 
-.skip:focus {
-  left: 0.5rem;
-  top: 0.5rem;
-}
 
 .shell {
   min-height: calc(100vh - 3rem);

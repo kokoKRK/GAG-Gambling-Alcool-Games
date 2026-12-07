@@ -10,7 +10,10 @@ import {
   type RouletteBet,
   type RouletteColor,
 } from '../../games/roulette'
-import { CURRENCY } from '../../shop/catalog'
+import { CURRENCY as GAG_CURRENCY } from '../../shop/catalog'
+import { GORGE_CHIPS, gorgeLabel } from '../../lib/tvEconomy'
+import { usePhoneViews } from '../../remote/usePhoneViews'
+import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { isTvMode } from '../../lib/tvMode'
 import { usePartyStore, type Player } from '../../store/partyStore'
 import { useAuthStore } from '../../store/authStore'
@@ -37,7 +40,11 @@ const WHEEL_ORDER = [
 const STEP = 360 / WHEEL_ORDER.length
 const SPIN_MS = 5200
 const SPIN_MS_REDUCED = 450
-const DENOMS = [5, 10, 25, 50, 100] as const
+const DENOMS_GAG = [5, 10, 25, 50, 100] as const
+/** Mode TV : banque de 15 gorgées → jetons 1 / 2 / 5. */
+const TV = isTvMode()
+const DENOMS: readonly number[] = TV ? GORGE_CHIPS : DENOMS_GAG
+const CURRENCY = TV ? 'gorgées' : GAG_CURRENCY
 const HISTORY_MAX = 12
 
 const COLOR_LABEL: Record<RouletteColor, string> = { red: 'rouge', black: 'noir', green: 'vert' }
@@ -150,7 +157,10 @@ export function RouletteTable() {
   const patchMatch = useMatchStore((s) => s.patch)
 
   const [actorId, setActorId] = useState(players[0]?.id ?? '')
-  const [amount, setAmount] = useState<number>(25)
+  const [amount, setAmount] = useState<number>(TV ? 1 : 25)
+  const betsRef = useRef<RouletteBet[]>([])
+  const phoneAmount = useRef<Record<string, number>>({})
+  const [, bumpPhones] = useState(0)
   // en ligne : on mise toujours avec son propre compte
   const [bets, setBets] = useState<RouletteBet[]>([])
   const [result, setResult] = useState<{ number: number; color: RouletteColor } | null>(null)
@@ -196,6 +206,7 @@ export function RouletteTable() {
         : null
     const nextSpinning = matchState.spinning === true
     const nextSpinId = typeof matchState.spinId === 'string' ? matchState.spinId : null
+    betsRef.current = nextBets
     setBets(nextBets)
     setSpinning(nextSpinning)
     setResult(
@@ -271,34 +282,41 @@ export function RouletteTable() {
     return selectionWins(toSelection({ kind, value }), winNumber)
   }
 
-  function addBet(kind: BetKind, value?: number) {
-    if (spinning || !actor) return
-    const available = actor.coins - (staked.get(actor.id) ?? 0)
-    if (amount <= 0) return
-    if (amount > available) {
+  function addBet(kind: BetKind, value?: number, who: Player | undefined = actor, amt: number = amount) {
+    if (spinning || !who) return false
+    // betsRef : plusieurs téléphones peuvent miser dans le même instant
+    const current = betsRef.current
+    const stakedNow = current.filter((b) => b.playerId === who.id).reduce((sum, b) => sum + b.amount, 0)
+    const available = who.coins - stakedNow
+    if (amt <= 0) return false
+    if (amt > available) {
       setNotice(
         available > 0
-          ? `${actor.name} n’a plus que ${available} ${CURRENCY} disponibles.`
-          : `${actor.name} n’a plus de ${CURRENCY} à miser.`,
+          ? `${who.name} n’a plus que ${available} ${CURRENCY} disponibles.`
+          : `${who.name} n’a plus de ${CURRENCY} à miser.`,
       )
-      return
+      return false
     }
     setNotice('')
     setLastRound([])
-    const next = [...bets, { id: betId(), playerId: actor.id, kind, amount, value }]
+    const next = [...current, { id: betId(), playerId: who.id, kind, amount: amt, value }]
+    betsRef.current = next
     setBets(next)
     syncOnline(next, result?.number ?? null, false, 'betting')
+    return true
   }
 
-  function undo() {
-    if (spinning || !actor) return
-    let next = bets
-    for (let i = bets.length - 1; i >= 0; i--) {
-      if (bets[i].playerId === actor.id) {
-        next = bets.filter((_, j) => j !== i)
+  function undo(who: Player | undefined = actor) {
+    if (spinning || !who) return
+    const current = betsRef.current
+    let next = current
+    for (let i = current.length - 1; i >= 0; i--) {
+      if (current[i].playerId === who.id) {
+        next = current.filter((_, j) => j !== i)
         break
       }
     }
+    betsRef.current = next
     setBets(next)
     syncOnline(next, result?.number ?? null, false, 'betting')
     setNotice('')
@@ -306,14 +324,15 @@ export function RouletteTable() {
 
   function clearAll() {
     if (spinning) return
+    betsRef.current = []
     setBets([])
     syncOnline([], result?.number ?? null, false, 'betting')
     setNotice('')
   }
 
   function doSpin() {
-    if (!bets.length || spinning || (onlineRoulette && !isHost)) return
-    const snapshot = bets
+    const snapshot = betsRef.current
+    if (!snapshot.length || spinning || (onlineRoulette && !isHost)) return
     const res = spin()
     const reduce =
       typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -351,18 +370,96 @@ export function RouletteTable() {
           applyChipDelta(
             s.playerId,
             s.delta,
-            s.delta < 0 ? 'Roulette — mise perdue' : 'Roulette gagnée',
+            s.delta < 0
+              ? TV
+                ? `Roulette — bois ${gorgeLabel(-s.delta)} !`
+                : 'Roulette — mise perdue'
+              : 'Roulette gagnée',
+            // TV : perdre N gorgées = boire N gorgées
+            TV,
           )
         }
         if (s.delta > 0) playWin()
       }
       setLastRound(settled)
       resolveSideBets((b) => b.offerId === 'bet-roulette-rouge', res.color === 'red')
+      betsRef.current = []
       setBets([])
       setSpinning(false)
       syncOnline([], res.number, false, 'settled')
     }, ms + 150)
   }
+
+  /* ------------------------------ téléphones ------------------------------ */
+
+  const PHONE_BETS: { id: string; kind: BetKind; value?: number; label: string }[] = [
+    { id: 'red', kind: 'red', label: 'Rouge' },
+    { id: 'black', kind: 'black', label: 'Noir' },
+    { id: 'even', kind: 'even', label: 'Pair' },
+    { id: 'odd', kind: 'odd', label: 'Impair' },
+    { id: 'low', kind: 'low', label: '1 à 18' },
+    { id: 'high', kind: 'high', label: '19 à 36' },
+    ...DOZENS.map((d) => ({ id: `dozen${d.value}`, kind: 'dozen' as BetKind, value: d.value, label: d.label })),
+  ]
+
+  const phoneViews: Record<string, PhoneView> = {}
+  for (const p of players) {
+    const mine = bets.filter((b) => b.playerId === p.id)
+    const inPlay = mine.reduce((sum, b) => sum + b.amount, 0)
+    const chip = phoneAmount.current[p.id] ?? DENOMS[0]
+    const free = p.coins - inPlay
+    const info: string[] = []
+    if (history.length) info.push(`Derniers numéros : ${history.slice(0, 6).join(', ')}`)
+    const round = lastRound.find((r) => r.playerId === p.id)
+    if (spinning) {
+      phoneViews[p.id] = { title: 'La bille tourne…', status: inPlay ? `Tu joues ${gorgeLabel(inPlay)}.` : undefined, info, buttons: [] }
+      continue
+    }
+    const buttons: PhoneButton[] = [
+      ...DENOMS.map((d) => ({
+        id: `amt:${d}`,
+        label: d === chip ? `● Jeton ${d}` : `Jeton ${d}`,
+        tone: 'chip' as const,
+      })),
+      ...PHONE_BETS.map((b) => ({ id: `bet:${b.id}`, label: `${b.label} +${chip}`, disabled: chip > free })),
+      { id: 'undo', label: 'Annuler ma dernière mise', disabled: mine.length === 0 },
+      { id: 'spin', label: 'Lancer la bille', tone: 'primary', disabled: !bets.length },
+    ]
+    phoneViews[p.id] = {
+      title: result ? `Sorti : ${result.number} ${COLOR_LABEL[result.color]}` : 'Faites vos jeux',
+      status:
+        round && round.delta < 0
+          ? `Bois ${gorgeLabel(-round.delta)} !`
+          : round && round.delta > 0
+            ? `Gagné : +${round.delta}`
+            : `En jeu : ${gorgeLabel(inPlay)} · libre : ${free}`,
+      info: [
+        ...mine.map((b) => `${b.amount} sur ${PHONE_BETS.find((x) => x.kind === b.kind && x.value === b.value)?.label ?? (b.kind === 'straight' ? `n° ${b.value}` : b.kind)}`),
+        ...info,
+      ],
+      buttons,
+    }
+  }
+
+  usePhoneViews('roulette', phoneViews, (pid, a) => {
+    const who = players.find((p) => p.id === pid)
+    if (!who) return
+    if (a.startsWith('amt:')) {
+      const d = Number(a.slice(4))
+      if (DENOMS.includes(d)) {
+        phoneAmount.current[pid] = d
+        bumpPhones((n) => n + 1) // rafraîchit les vues téléphone
+      }
+      return
+    }
+    if (a.startsWith('bet:')) {
+      const def = PHONE_BETS.find((b) => b.id === a.slice(4))
+      if (def) addBet(def.kind, def.value, who, phoneAmount.current[pid] ?? DENOMS[0])
+      return
+    }
+    if (a === 'undo') return undo(who)
+    if (a === 'spin') doSpin()
+  })
 
   /* ------------------------------ rendu des cases ------------------------------ */
 
@@ -652,7 +749,7 @@ export function RouletteTable() {
             </div>
 
             <div className={local.actions}>
-              <button type="button" onClick={undo} disabled={spinning || !bets.some((b) => b.playerId === effectiveActorId)}>
+              <button type="button" onClick={() => undo()} disabled={spinning || !bets.some((b) => b.playerId === effectiveActorId)}>
                 Annuler
               </button>
               <button type="button" onClick={clearAll} disabled={spinning || !hasBets}>

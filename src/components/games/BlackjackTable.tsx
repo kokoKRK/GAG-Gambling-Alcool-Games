@@ -32,6 +32,9 @@ import { CasinoChip, ChipStack } from '../CasinoChip'
 import { playDeal, playWin } from '../../lib/sound'
 import { useMatchSync } from '../../lib/useMatchSync'
 import { blackjackMatchPhase, parseBlackjackSync } from '../../lib/matchSync'
+import { usePhoneViews } from '../../remote/usePhoneViews'
+import type { PhoneButton, PhoneView } from '../../remote/protocol'
+import { handValue } from '../../games/blackjack'
 import { DealtCard } from './DealtCard'
 import { HandTotal } from './HandTotal'
 import { BlackjackFanfare } from './BlackjackFanfare'
@@ -477,6 +480,118 @@ export function BlackjackTable() {
         : table.phase === 'dealer'
           ? 'Le croupier joue'
           : 'Manche terminée'
+
+  // ---------------- Téléphones (manettes) ----------------
+  const phoneViews: Record<string, PhoneView> = {}
+  const dealerUp = table.dealer[0]
+  for (const p of players) {
+    const seat = table.seats.find((s) => s.playerId === p.id)
+    const cards = seat?.hands.flatMap((h) => h.cards) ?? []
+    const totals = seat?.hands.filter((h) => h.cards.length).map((h) => handValue(h.cards).total) ?? []
+    const info: string[] = []
+    if (dealerUp && table.phase !== 'betting') {
+      info.push(
+        table.phase === 'dealer' || table.phase === 'settled'
+          ? `Croupier : ${table.dealer.map((c) => c.rank + c.suit).join(' ')} (${handValue(table.dealer).total})`
+          : `Croupier : ${dealerUp.rank}${dealerUp.suit} + ?`,
+      )
+    }
+    const base = {
+      cards: cards.length ? cards : undefined,
+      cardsLabel: totals.length ? `Ta main : ${totals.join(' / ')}` : undefined,
+    }
+    let view: PhoneView
+    if (bettingOpen && betStep >= 0) {
+      const mine = betDraft[p.id] ?? 0
+      if (bettor?.id === p.id) {
+        const chips: PhoneButton[] = chipPick.map((v) => ({
+          id: `chip:${v}`,
+          label: `+${v}`,
+          tone: 'chip',
+          disabled: mine + v > p.coins,
+        }))
+        view = {
+          title: 'À toi de miser',
+          status: `Mise : ${gorgeLabel(mine)}`,
+          yourTurn: true,
+          buttons: [
+            ...chips,
+            { id: 'clear', label: 'Effacer', disabled: mine === 0 },
+            { id: 'confirm', label: mine > 0 ? `Valider ${gorgeLabel(mine)}` : 'Passer la manche', tone: 'primary' },
+          ],
+        }
+      } else {
+        view = {
+          title: allBetsLocked ? 'Mises bouclées' : 'Mises en cours',
+          status: allBetsLocked
+            ? mine > 0
+              ? `Tu joues ${gorgeLabel(mine)}.`
+              : 'Tu passes cette manche.'
+            : bettor
+              ? `${bettor.name} mise…`
+              : undefined,
+          buttons: allBetsLocked ? [{ id: 'deal', label: 'Distribuer les cartes', tone: 'primary' }] : [],
+        }
+      }
+    } else if (table.phase === 'playing') {
+      const mineActive = activeSeat?.playerId === p.id
+      view = mineActive
+        ? {
+            title: 'À toi de jouer',
+            status: activeHand ? `Main en cours : ${handValue(activeHand.cards).total}` : undefined,
+            yourTurn: true,
+            ...base,
+            info,
+            buttons: [
+              { id: 'hit', label: 'Tirer', tone: 'primary' },
+              { id: 'stand', label: 'Rester' },
+              { id: 'double', label: 'Doubler', disabled: !doubleOk },
+              ...(canSplit(table) ? [{ id: 'split', label: 'Séparer', disabled: !splitOk }] : []),
+            ],
+          }
+        : {
+            title: activePlayer ? `Tour de ${activePlayer.name}` : 'Les cartes sont tombées',
+            ...base,
+            info,
+            buttons: [],
+          }
+    } else if (table.phase === 'dealer') {
+      view = { title: 'Le croupier joue', ...base, info, buttons: [] }
+    } else {
+      const mineResults = table.results.filter((r) => r.playerId === p.id)
+      const recap = drinkRecap?.find((l) => l.playerId === p.id)
+      for (const r of mineResults) {
+        const d = r.delta > 0 ? `+${r.delta}` : String(r.delta)
+        info.push(`Main ${r.handIndex + 1} : ${OUTCOME_FR[r.outcome]} (${d})`)
+      }
+      view = {
+        title: 'Manche terminée',
+        status: recap && recap.sips > 0 ? `Bois ${gorgeLabel(recap.sips)} !` : mineResults.length ? 'Tu ne bois pas cette fois.' : undefined,
+        ...base,
+        info,
+        buttons: awaitNewRound ? [{ id: 'next', label: 'Nouvelle manche', tone: 'primary' }] : [],
+      }
+    }
+    phoneViews[p.id] = view
+  }
+
+  usePhoneViews('blackjack', phoneViews, (pid, a) => {
+    if (a.startsWith('chip:')) {
+      const v = Number(a.slice(5))
+      if (bettor?.id === pid && (chipPick as readonly number[]).includes(v)) addChip(v)
+      return
+    }
+    if (a === 'clear' && bettor?.id === pid) return clearBet()
+    if (a === 'confirm' && bettor?.id === pid) return confirmBet()
+    if (a === 'deal' && allBetsLocked) return startRound()
+    if (a === 'next' && awaitNewRound) return restartBetting()
+    const cur = tableRef.current
+    if (cur.phase !== 'playing' || cur.seats[cur.activeSeat]?.playerId !== pid) return
+    if (a === 'hit') applyAction(playerHit)
+    else if (a === 'stand') applyAction(playerStand)
+    else if (a === 'double') applyWithFunds(playerDouble)
+    else if (a === 'split' && canSplit(cur)) applyWithFunds(playerSplit)
+  })
 
   // Croupier d'abord (0,1), joueur juste après — cadence fast côté joueur
   const firstDealtSeat = table.seats.findIndex((s) => s.hands.some((h) => h.cards.length > 0))
