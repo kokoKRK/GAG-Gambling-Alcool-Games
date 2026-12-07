@@ -3,7 +3,19 @@ import { usePartyStore, type GameId } from '../store/partyStore'
 import { CURRENCY } from '../shop/catalog'
 import styles from './TvParty.module.css'
 
-const PRESETS = ['Alex', 'Sam', 'Charlie', 'Jordan', 'Morgan', 'Riley', 'Casey', 'Quinn'] as const
+const PRESETS = [
+  'Ugo',
+  'Korto',
+  'Matis',
+  'Gabi',
+  'Albin',
+  'Jade',
+  'Adele',
+  'Dylan',
+  'Maxime',
+  'Nathan',
+  'Kevin',
+] as const
 
 const GAMES: { id: GameId; name: string; tag: string; blurb: string }[] = [
   {
