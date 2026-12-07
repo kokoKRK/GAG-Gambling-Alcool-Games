@@ -263,11 +263,13 @@ export function BlackjackTable() {
         >
           ← Salon
         </button>
-        <p className={styles.hint}>
-          Mises et gains en GAG$ · sabot de {SHOE_DECKS} jeux · split jusqu’à {MAX_HANDS} mains
-        </p>
+        {!isTvMode() && (
+          <p className={styles.hint}>
+            Mises et gains en GAG$ · sabot de {SHOE_DECKS} jeux · split jusqu’à {MAX_HANDS} mains
+          </p>
+        )}
       </div>
-      <PlayerRail />
+      {!isTvMode() && <PlayerRail />}
       {table.phase === 'playing' && <TurnBanner name={activePlayer?.name} />}
 
       <section className={bjStyles.table} aria-labelledby="blackjack-title">
@@ -275,15 +277,19 @@ export function BlackjackTable() {
           <h1 id="blackjack-title" className={bjStyles.title}>
             BLACKJACK
           </h1>
-          <p className={bjStyles.subtitle}>Table à sabot de 6 jeux · split · double · gorgées à offrir</p>
+          {!isTvMode() && (
+            <p className={bjStyles.subtitle}>Table à sabot de 6 jeux · split · double · gorgées à offrir</p>
+          )}
         </header>
-        <SipGiftBar />
+        {!isTvMode() && <SipGiftBar />}
 
         <div className={bjStyles.oval}>
           <div className={bjStyles.ovalInner}>
-            <div className={bjStyles.arcText} aria-hidden>
-              <span>Blackjack paie 3 pour 2 · le croupier reste sur 17</span>
-            </div>
+            {!isTvMode() && (
+              <div className={bjStyles.arcText} aria-hidden>
+                <span>Blackjack paie 3 pour 2 · le croupier reste sur 17</span>
+              </div>
+            )}
 
             <div className={bjStyles.tableTop}>
               <div className={bjStyles.tableTopSide} aria-hidden />
@@ -475,11 +481,13 @@ export function BlackjackTable() {
               Distribuer
             </button>
             {online && !isHost && <p className={bjStyles.consoleHint}>Seul l’hôte distribue les cartes.</p>}
-            <p className={bjStyles.rulesHint}>
-              Sabot de {SHOE_DECKS} jeux, remélangé sous {SHOE_RESHUFFLE_AT} cartes
-              {table.reshuffled ? ' (remélangé cette manche)' : ''}. Split : paire (ou deux cartes
-              valant 10), jusqu’à {MAX_HANDS} mains.
-            </p>
+            {!isTvMode() && (
+              <p className={bjStyles.rulesHint}>
+                Sabot de {SHOE_DECKS} jeux, remélangé sous {SHOE_RESHUFFLE_AT} cartes
+                {table.reshuffled ? ' (remélangé cette manche)' : ''}. Split : paire (ou deux cartes
+                valant 10), jusqu’à {MAX_HANDS} mains.
+              </p>
+            )}
           </div>
         ) : table.phase === 'playing' ? (
           <div className={bjStyles.console}>
@@ -524,10 +532,12 @@ export function BlackjackTable() {
               </button>
             </div>
             {splitHint && <p className={bjStyles.disabledHint}>{splitHint}</p>}
-            <p className={bjStyles.rulesHint}>
-              Split : 2 cartes de même rang (ou deux valant 10). Chaque main reprend une mise égale ;
-              double autorisé après split (sauf As). As splittés : une carte par main.
-            </p>
+            {!isTvMode() && (
+              <p className={bjStyles.rulesHint}>
+                Split : 2 cartes de même rang (ou deux valant 10). Chaque main reprend une mise égale ;
+                double autorisé après split (sauf As). As splittés : une carte par main.
+              </p>
+            )}
           </div>
         ) : null}
 
