@@ -82,6 +82,8 @@ interface PartyState {
     reason?: string,
     /** Si true, une perte de N unités = N gorgées à boire (mode TV). */
     drinkFullLoss?: boolean,
+    /** Pas de toast SipToast (récap UI à la place). */
+    silent?: boolean,
   ) => void
   clearPenalty: () => void
   setStartingChips: (n: number) => void
@@ -301,7 +303,13 @@ export const usePartyStore = create<PartyState>()(
         })
       },
 
-      applyChipDelta: (playerId, delta, reason = 'Résultat de manche', drinkFullLoss = false) => {
+      applyChipDelta: (
+        playerId,
+        delta,
+        reason = 'Résultat de manche',
+        drinkFullLoss = false,
+        silent = false,
+      ) => {
         const state = get()
         let penalty: { playerId: string; sips: number; reason: string } | undefined
         let changed = false
@@ -337,7 +345,10 @@ export const usePartyStore = create<PartyState>()(
         }
         const sipHistory = [historyEntry, ...state.sipHistory].slice(0, 40)
 
-        if (!state.lastPenalty) {
+        // silent : historique OK, pas de toast qui disparaît (récap de manche)
+        if (silent) {
+          set({ players, sipHistory })
+        } else if (!state.lastPenalty) {
           set({ players, lastPenalty: penalty, penaltyQueue: state.penaltyQueue, sipHistory })
         } else {
           set({ players, penaltyQueue: [...state.penaltyQueue, penalty], sipHistory })

@@ -606,10 +606,63 @@
   font-size: 0.9rem;
 }
 
-.results {
-  margin: 1rem auto 0;
-  padding: 0.5rem 1rem;
+.recap {
+  margin: 0.75rem auto 0;
   max-width: 720px;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.drinkRecap {
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(201, 162, 39, 0.2), transparent 55%),
+    rgba(10, 10, 11, 0.72);
+  border: 1px solid rgba(201, 162, 39, 0.45);
+}
+
+.drinkTitle {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.4vh, 1.35rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f7e7a1;
+}
+
+.drinkList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.drinkList li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 8px;
+  font-size: clamp(0.95rem, 2.2vh, 1.15rem);
+}
+
+.drinkList li[data-sips='yes'] {
+  background: rgba(140, 40, 35, 0.45);
+  border: 1px solid rgba(255, 160, 140, 0.35);
+  color: #ffe8e0;
+  font-weight: 700;
+}
+
+.drinkList li[data-sips='no'] {
+  color: rgba(242, 232, 213, 0.55);
+}
+
+.results {
+  margin: 0;
+  padding: 0.5rem 1rem;
   list-style: none;
   color: rgba(242, 232, 213, 0.9);
   border-radius: 14px;
@@ -730,7 +783,16 @@
 
 .dealt {
   display: inline-block;
-  animation: dealFromShoe 0.95s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation: dealFromShoe 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+.dealtFast {
+  animation-duration: 0.42s;
+}
+
+.dealtSlow {
+  animation-duration: 1.15s;
+  animation-timing-function: cubic-bezier(0.22, 0.7, 0.2, 1);
 }
 
 @keyframes dealFromShoe {
@@ -1004,9 +1066,24 @@
   height: 84px;
 }
 
-:global(html.tv-mode) .results {
+:global(html.tv-mode) .recap {
   flex: 0 0 auto;
   margin: 0.25rem 0 0;
-  max-height: 4.5rem;
-  overflow: hidden;
+  max-height: 9rem;
+  overflow: auto;
+}
+
+:global(html.tv-mode) .results {
+  margin: 0;
+  max-height: none;
+  overflow: visible;
+}
+
+:global(html.tv-mode) .drinkTitle {
+  font-size: 1rem;
+}
+
+:global(html.tv-mode) .drinkList li {
+  font-size: 0.95rem;
+  padding: 0.25rem 0.4rem;
 }

@@ -6,6 +6,8 @@ import {
   canSplit,
   createTable,
   dealInitial,
+  dealerDrawOne,
+  dealerShouldHit,
   handValue,
   isNaturalBlackjack,
   MAX_HANDS,
@@ -14,7 +16,7 @@ import {
   playerHit,
   playerSplit,
   playerStand,
-  resolveDealer,
+  settleRound,
   SHOE_DECKS,
   SHOE_RESHUFFLE_AT,
   shoeCount,
@@ -38,7 +40,13 @@ import bjStyles from './BlackjackTable.module.css'
 
 const CHIP_PICK_DEFAULT = [5, 10, 25, 50, 100] as const
 const SUSPENSE_MS = 2000
+/** Pause après le dernier joueur avant le croupier (voir la dernière carte). */
+const AFTER_LAST_PLAYER_MS = 2000
+const DEALER_HOLE_FLIP_MS = 1400
+const DEALER_HIT_GAP_MS = 1100
 const BJ_FANFARE_MS = 3200
+
+type DrinkRecapLine = { playerId: string; name: string; sips: number }
 
 const OUTCOME_FR: Record<BlackjackResult['outcome'], string> = {
   win: 'gagné',
@@ -63,8 +71,11 @@ export function BlackjackTable() {
   const [betStep, setBetStep] = useState(0)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
   const [bjFanfare, setBjFanfare] = useState<{ playerName: string; bet: number } | null>(null)
+  const [holeRevealed, setHoleRevealed] = useState(false)
+  const [drinkRecap, setDrinkRecap] = useState<DrinkRecapLine[] | null>(null)
   const settledKey = useRef<string | null>(null)
   const bjCelebrated = useRef<string | null>(null)
+  const dealerGen = useRef(0)
   const shoeRef = useRef<HTMLDivElement>(null)
 
   // Sync en ligne : l'hôte distribue (RNG), l'état complet est partagé après chaque coup.
@@ -147,7 +158,10 @@ export function BlackjackTable() {
     if (!Object.values(betDraft).some((v) => v > 0)) return
     settledKey.current = null
     bjCelebrated.current = null
+    dealerGen.current += 1
     setBjFanfare(null)
+    setHoleRevealed(false)
+    setDrinkRecap(null)
     // Le sabot (6 jeux) est conservé d'une manche à l'autre ; remélangé sous le seuil de coupe.
     let next = createTable(
       players.map((p) => p.id),
@@ -187,6 +201,7 @@ export function BlackjackTable() {
   function restartBetting() {
     setBetDraft(Object.fromEntries(players.map((p) => [p.id, 0])))
     setBetStep(0)
+    setDrinkRecap(null)
     if (table.phase === 'settled') {
       const next = {
         ...createTable(
@@ -210,6 +225,35 @@ export function BlackjackTable() {
     publish(next, betDraft, true)
   }
 
+  /** Séquence croupier : pause → flip trouée → tires lents → règlement. */
+  function beginDealerSequence(pauseMs = AFTER_LAST_PLAYER_MS) {
+    const gen = ++dealerGen.current
+    setHoleRevealed(false)
+    window.setTimeout(() => {
+      if (gen !== dealerGen.current) return
+      setHoleRevealed(true)
+      window.setTimeout(() => {
+        if (gen !== dealerGen.current) return
+        const hitNext = () => {
+          if (gen !== dealerGen.current) return
+          const cur = tableRef.current
+          if (cur.phase !== 'dealer') return
+          if (dealerShouldHit(cur)) {
+            const drawn = dealerDrawOne(cur)
+            commitTable(drawn)
+            window.setTimeout(hitNext, DEALER_HIT_GAP_MS)
+            return
+          }
+          window.setTimeout(() => {
+            if (gen !== dealerGen.current) return
+            commitTable(settleRound(tableRef.current))
+          }, 700)
+        }
+        hitNext()
+      }, DEALER_HOLE_FLIP_MS)
+    }, pauseMs)
+  }
+
   function applyAction(action: (t: BJ) => BJ) {
     const current = tableRef.current
     if (current.phase !== 'playing') return
@@ -227,20 +271,25 @@ export function BlackjackTable() {
       if (suspenseTimer.current) window.clearTimeout(suspenseTimer.current)
       suspenseTimer.current = window.setTimeout(() => {
         suspenseTimer.current = null
-        let adv = advancePlay(tableRef.current, next.message === 'Bust !' || next.message === 'Double bust' ? 'Bust !' : '21 !')
-        if (adv.phase === 'dealer') adv = resolveDealer(adv)
+        const adv = advancePlay(
+          tableRef.current,
+          next.message === 'Bust !' || next.message === 'Double bust' ? 'Bust !' : '21 !',
+        )
         commitTable(adv)
+        // Déjà 2 s de suspense bust/21 : courte pause avant le croupier
+        if (adv.phase === 'dealer') beginDealerSequence(400)
       }, SUSPENSE_MS)
       return
     }
 
-    if (next.phase === 'dealer') next = resolveDealer(next)
     commitTable(next)
+    if (next.phase === 'dealer') beginDealerSequence()
   }
 
   useEffect(
     () => () => {
       if (suspenseTimer.current) window.clearTimeout(suspenseTimer.current)
+      dealerGen.current += 1
     },
     [],
   )
@@ -285,18 +334,18 @@ export function BlackjackTable() {
     const name = players.find((p) => p.id === seat.playerId)?.name ?? 'Joueur'
     const bet = hand.bet
     // Laisse le vol + flip se terminer avant l’overlay
-    const revealDelay = 2200
+    const revealDelay = 1100
     const showT = window.setTimeout(() => {
       setBjFanfare({ playerName: name, bet })
       playWin()
     }, revealDelay)
     const advT = window.setTimeout(() => {
       setBjFanfare(null)
-      let adv = advancePlay(tableRef.current, 'BLACKJACK !')
-      if (adv.phase === 'dealer') adv = resolveDealer(adv)
+      const adv = advancePlay(tableRef.current, 'BLACKJACK !')
       tableRef.current = adv
       setTable(adv)
       publish(adv, betDraft, true)
+      if (adv.phase === 'dealer') beginDealerSequence()
     }, revealDelay + BJ_FANFARE_MS)
     return () => {
       window.clearTimeout(showT)
@@ -314,16 +363,16 @@ export function BlackjackTable() {
     const tv = isTvMode()
     const bjWins = table.results.filter((r) => r.outcome === 'blackjack')
     const bjIds = new Set(bjWins.map((r) => r.playerId))
-    const totals = new Map<string, { delta: number; lost: boolean; skipSipBank: boolean }>()
+    const totals = new Map<string, { delta: number; skipSipBank: boolean }>()
+    const drinks = new Map<string, number>()
 
     for (const r of table.results) {
       if (r.outcome === 'blackjack') {
         natural = true
         if (!tv) grantSipBank(r.playerId, 2, 'Blackjack naturel — gorgées à offrir')
       }
-      const t = totals.get(r.playerId) ?? { delta: 0, lost: false, skipSipBank: false }
+      const t = totals.get(r.playerId) ?? { delta: 0, skipSipBank: false }
       t.delta += r.delta
-      t.lost = t.lost || r.outcome === 'lose'
       if (r.outcome === 'blackjack' && tv) t.skipSipBank = true
       totals.set(r.playerId, t)
       if (r.delta > 0) playWin()
@@ -336,10 +385,12 @@ export function BlackjackTable() {
         const winnerName = players.find((p) => p.id === bj.playerId)?.name ?? 'Joueur'
         for (const p of players) {
           if (bjIds.has(p.id)) continue
+          drinks.set(p.id, (drinks.get(p.id) ?? 0) + mise)
           applyChipDelta(
             p.id,
             -mise,
             `Tournée générale — BJ de ${winnerName} (${gorgeLabel(mise)})`,
+            true,
             true,
           )
         }
@@ -350,19 +401,32 @@ export function BlackjackTable() {
       if (t.delta === 0) continue
       if (tv) {
         if (t.delta < 0) {
+          drinks.set(playerId, (drinks.get(playerId) ?? 0) + Math.abs(t.delta))
           applyChipDelta(
             playerId,
             t.delta,
             `Perdu — bois ${gorgeLabel(Math.abs(t.delta))} !`,
             true,
+            true,
           )
         } else {
-          applyChipDelta(playerId, t.delta, 'Gain blackjack')
+          applyChipDelta(playerId, t.delta, 'Gain blackjack', false, true)
           if (!t.skipSipBank) grantSipBank(playerId, t.delta, 'Gains à distribuer en pénalité')
         }
       } else {
         applyChipDelta(playerId, t.delta, t.delta < 0 ? 'Blackjack perdu' : 'Blackjack gagné')
       }
+    }
+
+    if (tv) {
+      const lines = players.map((p) => ({
+        playerId: p.id,
+        name: p.name,
+        sips: drinks.get(p.id) ?? 0,
+      }))
+      setDrinkRecap(lines)
+    } else {
+      setDrinkRecap(null)
     }
     resolveSideBets((b) => b.offerId === 'bet-blackjack', natural)
   }, [table, applyChipDelta, grantSipBank, resolveSideBets, players])
@@ -404,13 +468,15 @@ export function BlackjackTable() {
           ? 'Le croupier joue'
           : 'Manche terminée'
 
-  // Croupier d'abord (0,1), joueur après révélation (~3+) — aligné sur dealInitial
+  // Croupier d'abord (0,1), joueur juste après — cadence fast côté joueur
   const firstDealtSeat = table.seats.findIndex((s) => s.hands.some((h) => h.cards.length > 0))
   const dealIdxPlayer = (seatIndex: number, handIndex: number, cardIndex: number) => {
+    // Hits (3e+ carte) : pas de long décalage
+    if (cardIndex >= 2) return 0
     const order = firstDealtSeat < 0 ? seatIndex : seatIndex - firstDealtSeat
-    return 3 + Math.max(0, order) * 10 + handIndex * 4 + cardIndex
+    return 2 + Math.max(0, order) * 3 + handIndex * 2 + cardIndex
   }
-  const dealIdxDealer = (cardIndex: number) => cardIndex
+  const dealIdxDealer = (cardIndex: number) => (cardIndex < 2 ? cardIndex : 0)
 
   return (
     <div className={`${styles.wrap} ${bjStyles.immersiveWrap}`}>
@@ -503,16 +569,26 @@ export function BlackjackTable() {
                   ) : null}
                 </h2>
                 <div className={`${styles.cards} ${bjStyles.dealerCards}`}>
-                  {table.dealer.map((c, i) => (
-                    <DealtCard
-                      key={`d-${i}-${c.rank}${c.suit}`}
-                      card={c}
-                      hidden={table.phase === 'playing' && i === 1}
-                      skin={tableSkin}
-                      dealIndex={dealIdxDealer(i)}
-                      shoeRef={shoeRef}
-                    />
-                  ))}
+                  {table.dealer.map((c, i) => {
+                    const holeHidden =
+                      i === 1 &&
+                      (table.phase === 'playing' || (table.phase === 'dealer' && !holeRevealed))
+                    const dealerPace =
+                      i >= 2 || (i === 1 && table.phase !== 'playing' && table.phase !== 'betting')
+                        ? 'slow'
+                        : 'normal'
+                    return (
+                      <DealtCard
+                        key={`d-${i}-${c.rank}${c.suit}`}
+                        card={c}
+                        hidden={holeHidden}
+                        skin={tableSkin}
+                        dealIndex={dealIdxDealer(i)}
+                        pace={dealerPace}
+                        shoeRef={shoeRef}
+                      />
+                    )
+                  })}
                   {table.dealer.length === 0 && <span className={bjStyles.emptySlot}>—</span>}
                 </div>
               </div>
@@ -615,6 +691,7 @@ export function BlackjackTable() {
                                     small
                                     skin={skin}
                                     dealIndex={dealIdxPlayer(seatIndex, handIndex, i)}
+                                    pace="fast"
                                     shoeRef={shoeRef}
                                   />
                                 ))}
@@ -798,20 +875,41 @@ export function BlackjackTable() {
         ) : null}
 
         {table.phase === 'settled' && table.results.length > 0 && (
-          <ul className={bjStyles.results}>
-            {table.results.map((r) => {
-              const p = players.find((x) => x.id === r.playerId)
-              const multi = (table.seats.find((s) => s.playerId === r.playerId)?.hands.length ?? 1) > 1
-              return (
-                <li key={`${r.playerId}-${r.handIndex}`} data-outcome={r.outcome}>
-                  {p?.name}
-                  {multi ? ` (main ${r.handIndex + 1})` : ''}: {OUTCOME_FR[r.outcome]} (
-                  {r.delta >= 0 ? '+' : ''}
-                  {r.delta} {unit})
-                </li>
-              )
-            })}
-          </ul>
+          <div className={bjStyles.recap}>
+            {tv && drinkRecap && (
+              <div className={bjStyles.drinkRecap} role="status" aria-live="polite">
+                <h2 className={bjStyles.drinkTitle}>À boire — fin de manche</h2>
+                <ul className={bjStyles.drinkList}>
+                  {drinkRecap.map((line) => (
+                    <li
+                      key={line.playerId}
+                      data-sips={line.sips > 0 ? 'yes' : 'no'}
+                    >
+                      <strong>{line.name}</strong>
+                      <span>
+                        {line.sips > 0 ? gorgeLabel(line.sips) : 'Rien à boire'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <ul className={bjStyles.results}>
+              {table.results.map((r) => {
+                const p = players.find((x) => x.id === r.playerId)
+                const multi =
+                  (table.seats.find((s) => s.playerId === r.playerId)?.hands.length ?? 1) > 1
+                return (
+                  <li key={`${r.playerId}-${r.handIndex}`} data-outcome={r.outcome}>
+                    {p?.name}
+                    {multi ? ` (main ${r.handIndex + 1})` : ''}: {OUTCOME_FR[r.outcome]} (
+                    {r.delta >= 0 ? '+' : ''}
+                    {r.delta} {unit})
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         )}
       </section>
     </div>

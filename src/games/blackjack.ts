@@ -519,19 +519,32 @@ export function advancePlay(
 // Croupier & règlement
 // ---------------------------------------------------------------------------
 
-export function resolveDealer(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
-  let deck = [...table.deck]
-  let reshuffled = table.reshuffled
-  const dealer = [...table.dealer]
-  // Inutile de tirer si toutes les mains encore en jeu ont bust.
+/** Le croupier doit encore tirer (mains vivantes + total < 17). */
+export function dealerShouldHit(table: BlackjackTable): boolean {
   const live = table.seats.some((s) => s.bet > 0 && s.hands.some((h) => !h.busted))
-  while (live && handValue(dealer).total < 17) {
-    const d = drawOne(deck, table.shoeDecks, random)
-    deck = d.deck
-    if (d.reshuffled) reshuffled = true
-    dealer.push(d.card)
+  return live && handValue(table.dealer).total < 17
+}
+
+/** Une carte croupier (pour l’anim séquentielle TV). */
+export function dealerDrawOne(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
+  if (!dealerShouldHit(table)) return table
+  const d = drawOne(table.deck, table.shoeDecks, random)
+  return {
+    ...table,
+    deck: d.deck,
+    reshuffled: table.reshuffled || d.reshuffled,
+    dealer: [...table.dealer, d.card],
+    phase: 'dealer',
+    message: `Croupier → ${handValue([...table.dealer, d.card]).total}`,
   }
-  return settleRound({ ...table, deck, dealer, reshuffled, phase: 'dealer' })
+}
+
+export function resolveDealer(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
+  let next: BlackjackTable = { ...table, phase: 'dealer' }
+  while (dealerShouldHit(next)) {
+    next = dealerDrawOne(next, random)
+  }
+  return settleRound(next)
 }
 
 export function settleRound(
