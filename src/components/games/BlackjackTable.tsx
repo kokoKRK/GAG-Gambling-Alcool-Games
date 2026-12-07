@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   activeHandOf,
+  advancePlay,
   canDouble,
   canSplit,
   createTable,
@@ -19,6 +20,7 @@ import {
   type BlackjackResult,
   type BlackjackTable as BJ,
 } from '../../games/blackjack'
+import { GORGE_CHIPS, gorgeLabel } from '../../lib/tvEconomy'
 import { isTvMode } from '../../lib/tvMode'
 import { usePartyStore } from '../../store/partyStore'
 import { PlayerRail } from '../PlayerRail'
@@ -32,8 +34,8 @@ import { DealtCard } from './DealtCard'
 import styles from './TableShared.module.css'
 import bjStyles from './BlackjackTable.module.css'
 
-/** Jetons cliquables pour construire la mise (un joueur à la fois). */
-const CHIP_PICK = [5, 10, 25, 50, 100] as const
+const CHIP_PICK_DEFAULT = [5, 10, 25, 50, 100] as const
+const SUSPENSE_MS = 2000
 
 const OUTCOME_FR: Record<BlackjackResult['outcome'], string> = {
   win: 'gagné',
@@ -194,17 +196,48 @@ export function BlackjackTable() {
     }
   }
 
+  const suspenseTimer = useRef<number | null>(null)
+
+  function commitTable(next: BJ) {
+    tableRef.current = next
+    setTable(next)
+    publish(next, betDraft, true)
+  }
+
   function applyAction(action: (t: BJ) => BJ) {
     const current = tableRef.current
     if (current.phase !== 'playing') return
     if (!canAct(current.seats[current.activeSeat]?.playerId)) return
     let next = action(current)
-    if (next.phase === 'dealer') next = resolveDealer(next)
     if (next === current) return
-    tableRef.current = next
-    setTable(next)
-    publish(next, betDraft, true)
+
+    const needsSuspense =
+      next.message === 'Bust !' ||
+      next.message === 'Double bust' ||
+      next.message === '21 !'
+
+    if (needsSuspense && next.phase === 'playing') {
+      commitTable(next)
+      if (suspenseTimer.current) window.clearTimeout(suspenseTimer.current)
+      suspenseTimer.current = window.setTimeout(() => {
+        suspenseTimer.current = null
+        let adv = advancePlay(tableRef.current, next.message === 'Bust !' || next.message === 'Double bust' ? 'Bust !' : '21 !')
+        if (adv.phase === 'dealer') adv = resolveDealer(adv)
+        commitTable(adv)
+      }, SUSPENSE_MS)
+      return
+    }
+
+    if (next.phase === 'dealer') next = resolveDealer(next)
+    commitTable(next)
   }
+
+  useEffect(
+    () => () => {
+      if (suspenseTimer.current) window.clearTimeout(suspenseTimer.current)
+    },
+    [],
+  )
 
   // Split / double : vérifient aussi les GAG$ disponibles (le moteur ignore les soldes).
   function applyWithFunds(action: (t: BJ) => BJ) {
@@ -240,13 +273,12 @@ export function BlackjackTable() {
     if (settledKey.current === key) return
     settledKey.current = key
     let natural = false
-    // Une entrée par main ; les GAG$ sont cumulés par joueur.
+    const tv = isTvMode()
     const totals = new Map<string, { delta: number; lost: boolean }>()
     for (const r of table.results) {
       if (r.outcome === 'blackjack') {
         natural = true
-        // Blackjack naturel → gorgées à distribuer aux autres
-        grantSipBank(r.playerId, 2, 'Blackjack naturel — gorgées à offrir')
+        if (!tv) grantSipBank(r.playerId, 2, 'Blackjack naturel — gorgées à offrir')
       }
       const t = totals.get(r.playerId) ?? { delta: 0, lost: false }
       t.delta += r.delta
@@ -256,7 +288,21 @@ export function BlackjackTable() {
     }
     for (const [playerId, t] of totals) {
       if (t.delta === 0) continue
-      applyChipDelta(playerId, t.delta, t.delta < 0 ? 'Blackjack perdu' : 'Blackjack gagné')
+      if (tv) {
+        if (t.delta < 0) {
+          applyChipDelta(
+            playerId,
+            t.delta,
+            `Perdu — bois ${gorgeLabel(Math.abs(t.delta))} !`,
+            true,
+          )
+        } else {
+          applyChipDelta(playerId, t.delta, 'Gain blackjack')
+          grantSipBank(playerId, t.delta, 'Gains à distribuer en pénalité')
+        }
+      } else {
+        applyChipDelta(playerId, t.delta, t.delta < 0 ? 'Blackjack perdu' : 'Blackjack gagné')
+      }
     }
     resolveSideBets((b) => b.offerId === 'bet-blackjack', natural)
   }, [table, applyChipDelta, grantSipBank, resolveSideBets])
@@ -278,6 +324,9 @@ export function BlackjackTable() {
   }, [])
 
   const shoeLow = remaining < SHOE_RESHUFFLE_AT
+  const tv = isTvMode()
+  const chipPick = tv ? GORGE_CHIPS : CHIP_PICK_DEFAULT
+  const unit = tv ? 'gorgées' : 'GAG$'
 
   const seatCount = table.seats.length
   const phaseLabel =
@@ -363,7 +412,7 @@ export function BlackjackTable() {
             <p className={bjStyles.subtitle}>Table à sabot de 6 jeux · split · double · gorgées à offrir</p>
           )}
         </header>
-        {!isTvMode() && <SipGiftBar />}
+        <SipGiftBar />
 
         <div className={bjStyles.oval}>
           <div className={bjStyles.ovalInner}>
@@ -512,7 +561,9 @@ export function BlackjackTable() {
                     </div>
                     <div className={bjStyles.nameplate}>
                       <strong>{p?.name}</strong>
-                      <span className={bjStyles.coins}>{p?.coins ?? 0} GAG$</span>
+                      <span className={bjStyles.coins}>
+                        {p?.coins ?? 0} {unit}
+                      </span>
                     </div>
                   </div>
                 )
@@ -534,19 +585,19 @@ export function BlackjackTable() {
                 <p className={bjStyles.turn}>
                   Mise de <strong>{bettor.name}</strong>
                   {' · '}
-                  {bettorBet} GAG$
+                  {bettorBet} {unit}
                   {' · '}
                   joueur {betStep + 1}/{players.length}
                 </p>
-                <div className={bjStyles.chipTray} role="group" aria-label="Jetons">
-                  {CHIP_PICK.map((v) => (
+                <div className={bjStyles.chipTray} role="group" aria-label={tv ? 'Gorgées' : 'Jetons'}>
+                  {chipPick.map((v) => (
                     <button
                       key={v}
                       type="button"
                       className={bjStyles.chipBtn}
                       disabled={!canAct(bettor.id) || bettorBet + v > bettor.coins}
                       onClick={() => addChip(v)}
-                      title={`Ajouter ${v}`}
+                      title={tv ? `+ ${gorgeLabel(v)}` : `Ajouter ${v}`}
                     >
                       <CasinoChip value={v} skin={bettor.chipSkin ?? 'classic'} size="lg" />
                     </button>
@@ -663,7 +714,7 @@ export function BlackjackTable() {
                   {p?.name}
                   {multi ? ` (main ${r.handIndex + 1})` : ''}: {OUTCOME_FR[r.outcome]} (
                   {r.delta >= 0 ? '+' : ''}
-                  {r.delta} GAG$)
+                  {r.delta} {unit})
                 </li>
               )
             })}

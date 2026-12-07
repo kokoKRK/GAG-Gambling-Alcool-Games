@@ -76,7 +76,13 @@ interface PartyState {
   addPlayer: (name: string) => void
   removePlayer: (id: string) => void
   resetBankrolls: () => void
-  applyChipDelta: (playerId: string, delta: number, reason?: string) => void
+  applyChipDelta: (
+    playerId: string,
+    delta: number,
+    reason?: string,
+    /** Si true, une perte de N unités = N gorgées à boire (mode TV). */
+    drinkFullLoss?: boolean,
+  ) => void
   clearPenalty: () => void
   setStartingChips: (n: number) => void
   setChipsPerSip: (n: number) => void
@@ -295,7 +301,7 @@ export const usePartyStore = create<PartyState>()(
         })
       },
 
-      applyChipDelta: (playerId, delta, reason = 'Résultat de manche') => {
+      applyChipDelta: (playerId, delta, reason = 'Résultat de manche', drinkFullLoss = false) => {
         const state = get()
         let penalty: { playerId: string; sips: number; reason: string } | undefined
         let changed = false
@@ -305,13 +311,14 @@ export const usePartyStore = create<PartyState>()(
           if (applied === 0 && delta !== 0) return p
           changed = true
           const coins = Math.max(0, p.coins + applied)
-          if (applied < 0) penalty = { playerId, sips: 1, reason }
+          const drink = applied < 0 ? (drinkFullLoss ? Math.abs(applied) : 1) : 0
+          if (drink > 0) penalty = { playerId, sips: drink, reason }
           return {
             ...p,
             coins,
             // Alias de compatibilité pour les moteurs de jeu.
             chips: coins,
-            totalSips: p.totalSips + (applied < 0 ? 1 : 0),
+            totalSips: p.totalSips + drink,
           }
         })
 
@@ -344,7 +351,7 @@ export const usePartyStore = create<PartyState>()(
         set({ lastPenalty: next, penaltyQueue: queue })
       },
 
-      setStartingChips: (n) => set({ startingChips: Math.max(50, Math.min(5000, n)) }),
+      setStartingChips: (n) => set({ startingChips: Math.max(1, Math.min(5000, n)) }),
       setChipsPerSip: (n) => set({ chipsPerSip: Math.max(5, Math.min(200, Math.floor(n) || 25)) }),
       clearSipHistory: () => set({ sipHistory: [] }),
 

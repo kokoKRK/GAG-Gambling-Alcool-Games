@@ -170,7 +170,10 @@ function finalizeHand(hand: BlackjackHand): void {
   if (total > 21) {
     hand.busted = true
     hand.done = true
-  } else if (total === 21 || hand.doubled || hand.splitAces) {
+  } else if (total === 21 || hand.doubled) {
+    hand.done = true
+  } else if (hand.splitAces && hand.cards.length >= 2) {
+    // As splittés : une seule pioche, puis la main est close
     hand.done = true
   }
 }
@@ -334,10 +337,15 @@ export function canSplit(table: BlackjackTable): boolean {
   return a.rank === b.rank || (pointValue(a) === 10 && pointValue(b) === 10)
 }
 
-/** Double possible : main active de 2 cartes (aussi après un split, sauf split d'As). */
+/**
+ * Double possible : 2 cartes (classique), ou 1 carte juste après un split
+ * (pas d’As splittés — une seule pioche max sur les As).
+ */
 export function canDouble(table: BlackjackTable): boolean {
   const hand = activeHandOf(table)
-  return Boolean(hand && hand.cards.length === 2 && !hand.doubled && !hand.splitAces)
+  if (!hand || hand.doubled || hand.splitAces) return false
+  if (hand.cards.length === 2) return true
+  return hand.fromSplit && hand.cards.length === 1
 }
 
 /** Remplace la main active par une copie profonde modifiable. */
@@ -363,7 +371,9 @@ function withPlayableHand(table: BlackjackTable): BlackjackTable {
 export function playerHit(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
   table = withPlayableHand(table)
   const current = activeHandOf(table)
-  if (!current || current.splitAces) return table
+  if (!current) return table
+  // As splittés : une seule pioche autorisée
+  if (current.splitAces && current.cards.length >= 2) return table
   const seats = cloneSeats(table)
   const hand = seats[table.activeSeat].hands[seats[table.activeSeat].activeHand]
 
@@ -372,8 +382,10 @@ export function playerHit(table: BlackjackTable, random: RandomFn = Math.random)
   finalizeHand(hand)
   const { total } = handValue(hand.cards)
   const next = { ...table, deck: d.deck, seats, reshuffled: table.reshuffled || d.reshuffled }
-  if (hand.busted) return advance(next, 'Bust !', random)
-  if (hand.done) return advance(next, '21 !', random)
+  // Bust / 21 : UI temporise via advancePlay
+  if (hand.busted) return { ...next, message: 'Bust !' }
+  if (hand.done && hand.splitAces) return advance(next, 'As splitté', random)
+  if (hand.done) return { ...next, message: total === 21 ? '21 !' : `Main à ${total}` }
   return { ...next, message: `Main à ${total}` }
 }
 
@@ -399,18 +411,23 @@ export function playerDouble(table: BlackjackTable, random: RandomFn = Math.rand
   hand.done = true
   hand.busted = handValue(hand.cards).total > 21
   const total = handValue(hand.cards).total
-  return advance(
-    { ...table, deck: d.deck, seats, reshuffled: table.reshuffled || d.reshuffled },
-    hand.busted ? 'Double bust' : `Double → ${total}`,
-    random,
-  )
+  const next = {
+    ...table,
+    deck: d.deck,
+    seats,
+    reshuffled: table.reshuffled || d.reshuffled,
+    message: hand.busted ? 'Double bust' : `Double → ${total}`,
+  }
+  // Bust : temporisation UI via advancePlay ; sinon on enchaîne
+  if (hand.busted) return next
+  return advance(next, next.message, random)
 }
 
 /**
- * Split : la main active est coupée en deux mains de mise égale ; une carte est tirée sur
- * chacune. Split d'As : une seule carte par main, puis les deux mains sont terminées.
+ * Split : sépare la paire en deux mains (1 carte chacune), sans piocher.
+ * Le joueur peut ensuite tirer / doubler / re-splitter sur chaque main.
  */
-export function playerSplit(table: BlackjackTable, random: RandomFn = Math.random): BlackjackTable {
+export function playerSplit(table: BlackjackTable, _random: RandomFn = Math.random): BlackjackTable {
   table = withPlayableHand(table)
   if (!canSplit(table)) return table
   const seats = cloneSeats(table)
@@ -419,43 +436,40 @@ export function playerSplit(table: BlackjackTable, random: RandomFn = Math.rando
   const aces = hand.cards[0].rank === 'A'
   const [first, second] = hand.cards
 
-  let deck = table.deck
-  let reshuffled = table.reshuffled
-  const pull = () => {
-    const d = drawOne(deck, table.shoeDecks, random)
-    deck = d.deck
-    if (d.reshuffled) reshuffled = true
-    return d.card
-  }
-
   const flags = { fromSplit: true, splitAces: aces }
-  const left = newHand(hand.bet, [first, pull()], flags)
-  const right = newHand(hand.bet, [second, pull()], flags)
+  const left = newHand(hand.bet, [first], flags)
+  const right = newHand(hand.bet, [second], flags)
   finalizeHand(left)
   finalizeHand(right)
   seat.hands.splice(seat.activeHand, 1, left, right)
 
-  // Rester sur la 1re main jouable de CE joueur (hit / re-split / double),
-  // sans passer au siège suivant tant qu'il reste une main à jouer.
   const playable = firstPlayableHandIndex(seat)
   if (playable >= 0) {
     seat.activeHand = playable
     return {
       ...table,
-      deck,
-      reshuffled,
       seats,
       phase: 'playing',
-      message: aces ? 'Split d’As — une carte par main' : `Split — ${seat.hands.length} mains`,
+      message: aces
+        ? `Split d’As — ${seat.hands.length} mains (une pioche chacune)`
+        : `Split — ${seat.hands.length} mains (pioche quand tu veux)`,
     }
   }
 
-  // As splittés (ou 21 partout) : enchaîner
   return advance(
-    { ...table, deck, reshuffled, seats, activeSeat: table.activeSeat },
-    aces ? 'Split d’As — une carte par main' : `Split — ${seat.hands.length} mains`,
-    random,
+    { ...table, seats, activeSeat: table.activeSeat },
+    `Split — ${seat.hands.length} mains`,
+    _random,
   )
+}
+
+/** Passe à la main / joueur suivant (après suspense bust / 21). */
+export function advancePlay(
+  table: BlackjackTable,
+  message = 'Suite',
+  random: RandomFn = Math.random,
+): BlackjackTable {
+  return advance(table, message, random)
 }
 
 // ---------------------------------------------------------------------------

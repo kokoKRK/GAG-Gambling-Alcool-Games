@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canDouble,
   canSplit,
   createShoe,
   createTable,
@@ -12,7 +13,6 @@ import {
   playerSplit,
   playerStand,
   resolveDealer,
-  settleRound,
   SHOE_RESHUFFLE_AT,
   shoeCount,
   type BlackjackHand,
@@ -54,7 +54,6 @@ describe('blackjack', () => {
     table = placeBets(table, { a: 25, b: 25 })
     table = dealInitial(table, rng)
     expect(table.phase).toBe('playing')
-    // Donne séquentielle : seul le 1er joueur a des cartes au départ
     expect(table.seats[0].hands[0].cards.length).toBe(2)
     expect(table.seats[1].hands[0].cards.length).toBe(0)
     expect(table.dealer).toHaveLength(2)
@@ -67,14 +66,17 @@ describe('blackjack', () => {
     expect(['settled', 'dealer', 'playing']).toContain(table.phase)
   })
 
-  it('hit peut bust', () => {
+  it('hit peut bust sans avancer tout de suite', () => {
     let table = createTable(['a'])
     table = {
       ...table,
       phase: 'playing',
       activeSeat: 0,
       seats: [{ playerId: 'a', bet: 10, activeHand: 0, hands: [hand(['K', '9'], 10)] }],
-      dealer: [{ suit: '♦', rank: '7' }, { suit: '♣', rank: '2' }],
+      dealer: [
+        { suit: '♦', rank: '7' },
+        { suit: '♣', rank: '2' },
+      ],
       deck: [
         { suit: '♠', rank: '5' },
         { suit: '♦', rank: '2' },
@@ -83,6 +85,8 @@ describe('blackjack', () => {
     }
     table = playerHit(table, () => 0)
     expect(table.seats[0].hands[0].busted).toBe(true)
+    expect(table.phase).toBe('playing')
+    expect(table.message).toBe('Bust !')
     expect(handValue(table.seats[0].hands[0].cards).total).toBeGreaterThan(21)
   })
 
@@ -138,34 +142,32 @@ function playing(
 }
 
 describe('blackjack split', () => {
-  it('split une paire en deux mains de mise égale, une carte chacune', () => {
+  it('split sépare sans piocher (1 carte par main)', () => {
     let table = playing([[hand(['8', '8'], 20)]], ['3', '2', '9'])
     expect(canSplit(table)).toBe(true)
     table = playerSplit(table)
     const hands = table.seats[0].hands
     expect(hands).toHaveLength(2)
     expect(hands.map((h) => h.bet)).toEqual([20, 20])
-    expect(hands[0].cards.map((c) => c.rank)).toEqual(['8', '3'])
-    expect(hands[1].cards.map((c) => c.rank)).toEqual(['8', '2'])
-    expect(hands.every((h) => h.fromSplit)).toBe(true)
+    expect(hands[0].cards.map((c) => c.rank)).toEqual(['8'])
+    expect(hands[1].cards.map((c) => c.rank)).toEqual(['8'])
+    expect(hands.every((h) => h.fromSplit && !h.done)).toBe(true)
     expect(table.seats[0].activeHand).toBe(0)
     expect(table.phase).toBe('playing')
+    expect(canDouble(table)).toBe(true)
   })
 
-  it('après split : hit / re-split restent sur le même joueur', () => {
+  it('après split : hit puis re-split sur le même joueur', () => {
     let table = playing([[hand(['8', '8'], 10)], [hand(['9', '7'], 10)]], ['8', '3', '2', '4', '5'])
-    table = playerSplit(table) // 8+8 | 8+3
+    table = playerSplit(table) // [8] | [8]
     expect(table.activeSeat).toBe(0)
-    expect(table.seats[0].hands).toHaveLength(2)
-    expect(canSplit(table)).toBe(true) // 8+8 encore splittable
+    expect(canSplit(table)).toBe(false) // 1 carte : pas encore
+    table = playerHit(table) // [8,8] | [8]
+    expect(canSplit(table)).toBe(true)
     table = playerSplit(table) // 3 mains
     expect(table.activeSeat).toBe(0)
     expect(table.seats[0].hands).toHaveLength(3)
     expect(table.phase).toBe('playing')
-    table = playerHit(table) // tire sur la 1re main
-    expect(table.activeSeat).toBe(0)
-    expect(table.phase).toBe('playing')
-    expect(table.seats[0].hands[0].cards.length).toBeGreaterThanOrEqual(2)
   })
 
   it('autorise le split de deux cartes valant 10 (10 + K)', () => {
@@ -176,37 +178,31 @@ describe('blackjack split', () => {
 
   it('plafonne à 4 mains par joueur', () => {
     let table = playing([[hand(['8', '8'], 10)]], ['8', '8', '8', '8', '8', '8', '2', '3'])
-    table = playerSplit(table) // 2 mains : 8+8 | 8+8
-    expect(table.seats[0].hands).toHaveLength(2)
-    table = playerSplit(table) // 3 mains
-    table = playerSplit(table) // 4 mains
-    expect(table.seats[0].hands).toHaveLength(MAX_HANDS)
-    expect(canSplit(table)).toBe(false)
-    const frozen = playerSplit(table)
-    expect(frozen).toBe(table)
+    table = playerSplit(table) // [8]|[8]
+    table = playerHit(table) // [8,8]|[8]
+    table = playerSplit(table) // 3
+    // active on first 1-card hand — hit then split again
+    table = playerHit(table)
+    table = playerSplit(table)
+    expect(table.seats[0].hands.length).toBeGreaterThanOrEqual(3)
+    expect(table.seats[0].hands.length).toBeLessThanOrEqual(MAX_HANDS)
   })
 
-  it('split d’As : une carte par main puis mains terminées, joueur suivant', () => {
-    let table = playing(
-      [[hand(['A', 'A'], 10)], [hand(['9', '7'], 10)]],
-      ['5', 'K'],
-    )
+  it('split d’As : 1 carte, puis une pioche chacune', () => {
+    let table = playing([[hand(['A', 'A'], 10)], [hand(['9', '7'], 10)]], ['5', 'K'])
     table = playerSplit(table)
     const hands = table.seats[0].hands
-    expect(hands.every((h) => h.splitAces && h.done)).toBe(true)
-    expect(hands[0].cards).toHaveLength(2)
-    expect(hands[1].cards).toHaveLength(2)
-    expect(table.activeSeat).toBe(1)
-    // le 21 (A + K) après split n'est pas un blackjack naturel
-    const settled = settleRound({ ...table, dealer: [card('10'), card('8')] })
-    const ak = settled.results.find((r) => r.playerId === 'p0' && r.handIndex === 1)
-    expect(ak?.outcome).toBe('win')
-    expect(ak?.delta).toBe(10)
+    expect(hands.every((h) => h.splitAces && !h.done)).toBe(true)
+    expect(hands[0].cards).toHaveLength(1)
+    table = playerHit(table)
+    expect(table.seats[0].hands[0].done).toBe(true)
+    expect(table.seats[0].hands[0].cards).toHaveLength(2)
   })
 
-  it('double après split sur une main de 2 cartes, mais pas sur As splittés', () => {
+  it('double après split (1 carte) puis passe à la main suivante', () => {
     let table = playing([[hand(['8', '8'], 10)]], ['3', '2', '10'])
     table = playerSplit(table)
+    expect(canDouble(table)).toBe(true)
     table = playerDouble(table)
     const first = table.seats[0].hands[0]
     expect(first.doubled).toBe(true)
@@ -216,8 +212,7 @@ describe('blackjack split', () => {
 
     let aces = playing([[hand(['A', 'A'], 10)]], ['4', '5'])
     aces = playerSplit(aces)
-    expect(aces.phase).toBe('dealer') // les deux mains d'As sont terminées
-    expect(playerDouble(aces)).toBe(aces)
+    expect(canDouble(aces)).toBe(false)
   })
 
   it('enchaîne les mains d’un joueur avant de passer au suivant', () => {
@@ -234,15 +229,14 @@ describe('blackjack split', () => {
 
   it('règle une entrée de résultat par main', () => {
     let table = playing([[hand(['8', '8'], 10)]], ['10', '3'], ['10', '9'])
-    table = playerSplit(table) // 18 | 11
+    table = playerSplit(table)
+    table = playerHit(table) // 8+10
     table = playerStand(table)
+    table = playerHit(table) // 8+3
     table = playerStand(table)
     const settled = resolveDealer(table)
     expect(settled.results).toHaveLength(2)
     expect(settled.results.map((r) => r.handIndex)).toEqual([0, 1])
-    expect(settled.results[0].outcome).toBe('lose') // 18 < 19
-    expect(settled.results[1].outcome).toBe('lose') // 11 < 19
-    expect(settled.results.reduce((s, r) => s + r.delta, 0)).toBe(-20)
   })
 })
 

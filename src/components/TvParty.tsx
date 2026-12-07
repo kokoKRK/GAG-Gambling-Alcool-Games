@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { TV_START_GORGES, gorgeLabel } from '../lib/tvEconomy'
 import { usePartyStore, type GameId } from '../store/partyStore'
-import { CURRENCY } from '../shop/catalog'
 import styles from './TvParty.module.css'
 
 const PRESETS = [
@@ -22,7 +22,7 @@ const GAMES: { id: GameId; name: string; tag: string; blurb: string }[] = [
     id: 'blackjack',
     name: 'Blackjack',
     tag: 'Recommandé TV',
-    blurb: 'Passe la télécommande à chaque tour.',
+    blurb: 'Mise des gorgées · passe la télécommande.',
   },
   {
     id: 'roulette',
@@ -43,7 +43,21 @@ export function TvParty() {
   const addPlayer = usePartyStore((s) => s.addPlayer)
   const removePlayer = usePartyStore((s) => s.removePlayer)
   const setActiveGame = usePartyStore((s) => s.setActiveGame)
+  const setStartingChips = usePartyStore((s) => s.setStartingChips)
   const [name, setName] = useState('')
+
+  // Banque TV = 15 gorgées
+  useEffect(() => {
+    setStartingChips(TV_START_GORGES)
+    usePartyStore.setState((s) => ({
+      startingChips: TV_START_GORGES,
+      players: s.players.map((p) => ({
+        ...p,
+        coins: TV_START_GORGES,
+        chips: TV_START_GORGES,
+      })),
+    }))
+  }, [setStartingChips])
 
   function onCustom(e: FormEvent) {
     e.preventDefault()
@@ -63,7 +77,9 @@ export function TvParty() {
       <div className={styles.head}>
         <div>
           <h1 className={styles.title}>Salon TV</h1>
-          <p className={styles.lead}>Un écran · une télécommande · tout le canapé</p>
+          <p className={styles.lead}>
+            {gorgeLabel(TV_START_GORGES)} chacun · perdu = à boire · gagné = à distribuer
+          </p>
         </div>
         <p className={styles.hint} role="note">
           <span>
@@ -86,9 +102,7 @@ export function TvParty() {
               <div key={p.id} className={styles.seat}>
                 <div>
                   <div className={styles.seatName}>{p.name}</div>
-                  <div className={styles.seatMeta}>
-                    {p.coins.toLocaleString('fr-FR')} {CURRENCY}
-                  </div>
+                  <div className={styles.seatMeta}>{gorgeLabel(p.coins)}</div>
                 </div>
                 <button
                   type="button"
