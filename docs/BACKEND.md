@@ -5,7 +5,20 @@
 - **Ref** : `iztygiookucbtpmeveic`
 - **URL API** : `https://iztygiookucbtpmeveic.supabase.co`
 - **Région** : `eu-west-1`
-- Migrations `001`–`004` appliquées (profiles, rooms, présence, `room_matches`, boutique RPC)
+- Migrations `001`–`004` appliquées (profiles, rooms, présence, `room_matches`, boutique RPC) ; **`005` et `006` à vérifier** dans le dashboard (application manuelle via SQL Editor si absentes)
+
+> Le produit est TV uniquement : comptes, salon en ligne et boutique ne sont pas sur le chemin TV actuel (voir `ARCHITECTURE.md`). Le backend reste en place pour ces fonctions.
+
+## Migrations
+
+| Fichier | Contenu |
+|---|---|
+| `001_init.sql` | Auth + `profiles` / `rooms` / `room_members` + RLS de base |
+| `002_profiles_hardening.sql` | RPC `claim_daily_reset()` (reset quotidien côté serveur, date UTC) |
+| `003_rooms_presence.sql` | `room_members.last_seen`, RPC `bump_presence`, policies salon, Realtime `rooms` / `room_members` |
+| `004_match_and_shop.sql` | Table `room_matches` + RPC `start_match` / `patch_match_state` / `end_match`, boutique `buy_skin` / `buy_sip_pack` / `set_active_skin` |
+| `005_balance_500.sql` | Solde par défaut 500 GAG$ (`coins`), `claim_daily_reset` et `handle_new_user` alignés |
+| `006_profiles_realtime.sql` | Realtime sur `profiles` |
 - Auth : `mailer_autoconfirm` ON · site URL GitHub Pages
 - Front CI : secrets `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` sur le repo GitHub
 

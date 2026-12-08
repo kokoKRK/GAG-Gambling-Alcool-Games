@@ -45,6 +45,17 @@ Vite · React · TypeScript · Zustand · Framer Motion · Vitest · GitHub Acti
 - Alias de compatibilité pour l'UI/store : `CURRENCY`, `STARTING_COINS`, `blurb`, `sips`, type `SkinId`.
 - Garde-fou : les gorgées achetées restent à la discrétion du joueur qui les reçoit (hydratation, pas de contrainte). À brancher plus tard sur `partyStore` (portefeuille, inventaire, achats via `PurchaseResult`).
 
+## Itérations suivantes (jusqu'au 2026-12-08)
+
+10. Backend Supabase : comptes, salons en ligne (code 6 caractères), présence, état de table partagé `room_matches`, boutique via RPC (migrations `001`–`006`)
+11. UI boutique + portefeuille GAG$ synchronisé, solde 500 et reset quotidien
+12. Mode TV Google : salon canapé, navigation D-pad, télécommande virtuelle
+13. **Produit TV uniquement** (`TvOnlyGate`) : AgeGate → salon TV → tables ; économie TV en gorgées (15 par joueur, jetons 1/2/5)
+14. Blackjack casino : tapis plein écran, mises séquentielles avec jetons, donne croupier d'abord, fanfare BLACKJACK + tournée, récap gorgées stable
+15. Corrections du split et du double (enchaînement des mains, cascade verticale, scores anti-spoil, cadence croupier / joueurs)
+
+Règles de comportement du blackjack TV : `.cursor/rules/gag-agent.mdc`.
+
 ## Prochaine vague (voir ROADMAP)
 
-Rooms réseau, thèmes, stats export JSON, plus de règles maison configurables, UI boutique et persistance du portefeuille.
+Thèmes de table, stats export JSON, plus de règles maison configurables, accessibilité, durcissement serveur des dépenses GAG$.

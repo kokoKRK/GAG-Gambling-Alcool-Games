@@ -18,13 +18,21 @@
 ## Migrations
 
 - `001_init.sql` : Auth + `profiles` / `rooms` / `room_members` + RLS de base
-- `002_profiles_hardening.sql` : RPC `claim_daily_reset()` (reset GAG$ 2026 côté serveur, date UTC)
+- `002_profiles_hardening.sql` : RPC `claim_daily_reset()` (reset GAG$ côté serveur, date UTC)
+- `003_rooms_presence.sql` : policies salon (insert/delete self, update hôte, lecture des profils des membres), RPC `bump_presence`
+- `004_match_and_shop.sql` : `room_matches` avec RLS « membres du salon » (`is_room_member`), RPC de match et d’achat (`buy_skin`, `buy_sip_pack`, `set_active_skin`)
+- `005_balance_500.sql` : solde par défaut 500
+- `006_profiles_realtime.sql` : `profiles` diffusé en Realtime (vérifier que seules les colonnes non sensibles sont exposées aux membres du salon)
 
 Détail de revue : `docs/SECURITY_REVIEW_NOTES.md`.
 
+## Produit TV uniquement
+
+Le chemin TV (gorgées en local) n’utilise ni compte ni boutique. Les menaces côté Supabase ci-dessus concernent les fonctions en ligne, toujours déployées.
+
 ## Checklist avant prod
 
-- [ ] Appliquer `001` + `002` sur le projet Supabase
+- [ ] Vérifier que `001`–`006` sont appliquées sur le projet Supabase
 - [ ] RLS testée (utilisateur A ne voit pas le solde de B en update)
 - [ ] Confirm email selon politique
 - [ ] CSP : meta dans `index.html` (GitHub Pages) + headers `vercel.json` si Vercel
