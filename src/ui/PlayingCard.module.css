@@ -78,12 +78,12 @@
 .face {
   background:
     radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255, 255, 255, 0.6), transparent 60%),
-    linear-gradient(160deg, #f8f0de 0%, #e6d6b6 100%);
-  color: #17181b;
+    linear-gradient(160deg, #fffaf4 0%, #f6e6dc 100%);
+  color: #2a1d3e;
   font-family: var(--font-display);
 }
 .red {
-  color: #b02a22;
+  color: #d6335f;
 }
 
 /* Chiffres : Barlow très gras, chasse fixe, lisibles de loin. */
@@ -145,12 +145,12 @@
 .face {
   background:
     radial-gradient(ellipse 120% 80% at 30% 20%, rgba(255, 255, 255, 0.6), transparent 60%),
-    linear-gradient(160deg, #f8f0de 0%, #e6d6b6 100%);
-  color: #17181b;
+    linear-gradient(160deg, #fffaf4 0%, #f6e6dc 100%);
+  color: #2a1d3e;
   font-family: var(--font-display);
 }
 .red {
-  color: #b02a22;
+  color: #d6335f;
 }
 
 .corner {
@@ -183,19 +183,19 @@
   display: grid;
   place-items: center;
   background:
-    repeating-linear-gradient(45deg, rgba(240, 168, 58, 0.22) 0 2px, transparent 2px 7px),
-    repeating-linear-gradient(-45deg, rgba(240, 168, 58, 0.12) 0 2px, transparent 2px 7px),
-    linear-gradient(160deg, #3a1d16 0%, #1b0e0b 100%);
-  border: calc(var(--w) * 0.055) solid #e9dcc2;
+    repeating-linear-gradient(45deg, rgba(255, 143, 177, 0.22) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255, 143, 177, 0.12) 0 2px, transparent 2px 7px),
+    linear-gradient(160deg, #8a5cc0 0%, #e2729f 55%, #ffb08c 100%);
+  border: calc(var(--w) * 0.055) solid #fff4ec;
 }
 .back span {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: calc(var(--w) * 0.24);
   letter-spacing: 0.08em;
-  color: var(--amber);
+  color: #fff4ec;
   padding: 0.1em 0.3em;
-  border: 2px solid var(--amber);
-  background: rgba(13, 12, 11, 0.85);
+  border: 2px solid #fff4ec;
+  background: rgba(70, 34, 110, 0.55);
   transform: rotate(-12deg);
 }

@@ -22,12 +22,13 @@
   font-weight: 700;
   font-size: 2.2rem;
   line-height: 1;
-  letter-spacing: 0.06em;
-  padding: 0.05em 0.35em 0.1em;
-  color: #1a1006;
-  background: linear-gradient(180deg, #ffd08a, var(--amber) 55%, #c47a1c);
-  transform: skewX(-10deg);
-  box-shadow: 0.2rem 0.2rem 0 #2a1208;
+  letter-spacing: 0.22em;
+  padding: 0.12em 0.3em 0.12em 0.52em;
+  color: #fff4ec;
+  background: linear-gradient(135deg, #ff8fb1, #b07ad8);
+  border-radius: 999px;
+  text-shadow: 0 0.1rem 0.4rem rgba(80, 30, 110, 0.5);
+  box-shadow: 0 0.4rem 1.4rem rgba(255, 110, 160, 0.4);
 }
 
 /* --- Barre du haut --- */
@@ -69,7 +70,7 @@
   padding: 0.3rem 0.8rem;
   background: var(--panel);
   box-shadow: inset 0 0 0 1px var(--panel-line);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  border-radius: var(--radius, 1.1rem);
   font-size: 0.95rem;
 }
 .chipName {
@@ -137,10 +138,10 @@
   line-height: 0.85;
   letter-spacing: 0.04em;
   padding: 0.05em 0.25em 0.1em;
-  color: #1a1006;
-  background: linear-gradient(180deg, #ffe1a8 0%, var(--amber) 55%, #b86a14 100%);
+  color: #3b1640;
+  background: linear-gradient(180deg, #ffe2c6 0%, var(--amber) 55%, #b86a14 100%);
   transform: skewX(-10deg) rotate(-2deg);
-  box-shadow: 0.6rem 0.6rem 0 #2a1208, 0 0 4rem rgba(255, 138, 61, 0.45);
+  box-shadow: 0.6rem 0.6rem 0 #2b1638, 0 0 4rem rgba(255, 128, 160, 0.45);
 }
 .heroSub {
   font-family: var(--font-display);
@@ -149,7 +150,7 @@
   letter-spacing: 0.5em;
   font-size: 1.1rem;
   color: var(--sepia);
-  background: rgba(13, 12, 11, 0.85);
+  background: rgba(36, 20, 58, 0.85);
   padding: 0.35em 1em 0.35em 1.5em;
   transform: rotate(-2deg);
 }
@@ -188,7 +189,7 @@
 .qrBox {
   padding: 0.5rem;
   background: var(--sepia);
-  box-shadow: 0.35rem 0.35rem 0 rgba(240, 168, 58, 0.55);
+  box-shadow: 0.35rem 0.35rem 0 rgba(255, 143, 177, 0.55);
   transform: rotate(-2deg);
 }
 .qrBox img,
@@ -213,7 +214,7 @@
   letter-spacing: 0.22em;
   color: var(--amber);
   line-height: 1;
-  text-shadow: 0 0 1.2rem rgba(255, 138, 61, 0.5);
+  text-shadow: 0 0 1.2rem rgba(255, 128, 160, 0.5);
 }
 .players {
   grid-column: 2;
@@ -239,7 +240,7 @@
   align-items: center;
   gap: 0.8rem;
   padding: 0.55rem 0.9rem;
-  background: linear-gradient(90deg, rgba(240, 168, 58, 0.1), rgba(255, 255, 255, 0.02));
+  background: linear-gradient(90deg, rgba(255, 143, 177, 0.1), rgba(255, 255, 255, 0.02));
   border-left: 0.25rem solid var(--amber);
   font-size: 1.15rem;
   animation: pop-in 300ms var(--ease) both;
@@ -271,11 +272,11 @@
   padding: 1.1rem 1.2rem;
   color: var(--sepia);
   background:
-    linear-gradient(180deg, transparent 20%, rgba(13, 12, 11, 0.92) 85%),
-    radial-gradient(ellipse 90% 70% at 70% 10%, rgba(255, 138, 61, 0.45), transparent 70%),
-    linear-gradient(160deg, #3b2b26, #191414);
+    linear-gradient(180deg, transparent 20%, rgba(36, 20, 58, 0.92) 85%),
+    radial-gradient(ellipse 90% 70% at 70% 10%, rgba(255, 128, 160, 0.45), transparent 70%),
+    linear-gradient(160deg, #5b3f86, #2a1a48);
   box-shadow: inset 0 0 0 1px var(--panel-line);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  border-radius: var(--radius, 1.1rem);
   cursor: pointer;
   overflow: hidden;
   transition: transform 200ms var(--ease), filter 200ms;
@@ -299,8 +300,8 @@
   font-weight: 700;
   font-size: 4.6rem;
   line-height: 1;
-  color: rgba(255, 196, 107, 0.85);
-  text-shadow: 0 0 1.4rem rgba(255, 138, 61, 0.6);
+  color: rgba(255, 214, 170, 0.85);
+  text-shadow: 0 0 1.4rem rgba(255, 128, 160, 0.6);
   transform: rotate(-6deg);
 }
 .gameTitle {
@@ -346,7 +347,7 @@
 .feedItem {
   padding: 0.55rem 1rem;
   border-left: 0.35rem solid;
-  background: rgba(13, 12, 11, 0.92);
+  background: rgba(36, 20, 58, 0.92);
   box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.55);
   font-size: 1.05rem;
   animation: slide-in 380ms var(--ease) both;
@@ -381,7 +382,7 @@
 }
 .recapTitle {
   font-size: 3.4rem;
-  text-shadow: 0 0 1.5rem rgba(255, 138, 61, 0.5);
+  text-shadow: 0 0 1.5rem rgba(255, 128, 160, 0.5);
 }
 .awards {
   display: flex;
@@ -429,6 +430,6 @@
   padding: 0.7rem 1rem;
   font-size: 1.15rem;
   color: var(--amber-soft);
-  background: rgba(240, 168, 58, 0.08);
+  background: rgba(255, 143, 177, 0.08);
   box-shadow: inset 0.25rem 0 0 var(--amber);
 }

@@ -311,15 +311,15 @@ function Wheel({ rotation }: { rotation: number }) {
   const r = 100
   return (
     <svg viewBox="-110 -110 220 220" className={styles.wheel} style={{ transform: `rotate(${rotation}deg)`, transitionDuration: `${SPIN_MS}ms` }} aria-hidden>
-      <circle r="108" fill="#3a1f12" />
+      <circle r="108" fill="#4a2a72" />
       {WHEEL_ORDER.map((n, i) => {
         const a0 = ((i - 0.5) * SEG - 90) * (Math.PI / 180)
         const a1 = ((i + 0.5) * SEG - 90) * (Math.PI / 180)
-        const fill = n === 0 ? '#1f8a4c' : colorOf(n) === 'red' ? '#c8423a' : '#1d1f22'
+        const fill = n === 0 ? '#2e9a7a' : colorOf(n) === 'red' ? '#d9466b' : '#2a2036'
         const mid = (i * SEG - 90) * (Math.PI / 180)
         return (
           <g key={n}>
-            <path d={`M0 0 L${r * Math.cos(a0)} ${r * Math.sin(a0)} A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)} Z`} fill={fill} stroke="#c9a227" strokeWidth="0.4" />
+            <path d={`M0 0 L${r * Math.cos(a0)} ${r * Math.sin(a0)} A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)} Z`} fill={fill} stroke="#ffd3a8" strokeWidth="0.4" />
             <text
               x={86 * Math.cos(mid)}
               y={86 * Math.sin(mid)}
@@ -336,8 +336,8 @@ function Wheel({ rotation }: { rotation: number }) {
           </g>
         )
       })}
-      <circle r="62" fill="#5a3220" stroke="#c9a227" strokeWidth="1.5" />
-      <circle r="18" fill="#c9a227" />
+      <circle r="62" fill="#7a4fa8" stroke="#ffd3a8" strokeWidth="1.5" />
+      <circle r="18" fill="#ffd3a8" />
     </svg>
   )
 }

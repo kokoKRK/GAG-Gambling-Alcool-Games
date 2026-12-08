@@ -1,48 +1,59 @@
 /*
- * GAG — direction artistique « Liberty Nights » (originale) :
- * néo-noir urbain, ville au crépuscule, lampes à sodium, sépia et ambre,
- * grain de pellicule, typographie condensée, casino de quartier.
+ * GAG — direction artistique « Sunset Coast » (originale) :
+ * fin de journée sur une côte tropicale, ciel lavande → rose → pêche,
+ * palmiers en ombres violettes, tours pastel, boutons ronds bonbon,
+ * capitales géométriques très espacées.
  */
 :root {
-  --asphalt: #0d0c0b;
-  --night: #14171c;
-  --steel: #2a3340;
-  --dusk: #4a3a35;
-  --amber: #f0a83a;
-  --amber-soft: #ffd08a;
-  --sodium: #ff8a3d;
-  --sepia: #e9dcc2;
-  --sepia-dim: #b9ab92;
-  --rust: #a8432c;
-  --neon: #ff4a3d;
-  --felt: #1c3f3a;
-  --felt-deep: #0f2623;
-  --leather: #2a1810;
-  --red: #b8382c;
-  --black: #1b1d20;
-  --green: #2f7a4f;
-  --danger: #ff6a4d;
-  --success: #9bdc7a;
-  --muted: #9a9183;
-  --panel: rgba(12, 11, 10, 0.82);
-  --panel-line: rgba(240, 168, 58, 0.32);
-  /* alias hérités */
+  --plum: #241438;
+  --night: #2a1a48;
+  --violet: #6b4f9a;
+  --lavender: #a58fd0;
+  --pink: #ff8fb1;
+  --pink-soft: #ffc2d6;
+  --peach: #ffc49a;
+  --cream: #fff4ec;
+  --cream-dim: #e9d3ea;
+  --teal: #1f6e78;
+  /* Rôles (noms historiques gardés pour tout le code) */
+  --asphalt: var(--plum);
+  --steel: #3b2a5e;
+  --dusk: #6b4f9a;
+  --amber: var(--pink);
+  --amber-soft: var(--peach);
+  --sodium: #ff7f9e;
+  --sepia: var(--cream);
+  --sepia-dim: var(--cream-dim);
+  --rust: #c8507a;
+  --neon: #ff5c8a;
+  --felt: #1f6e78;
+  --felt-deep: #134651;
+  --leather: #3a2360;
+  --red: #d9466b;
+  --black: #2a2036;
+  --green: #2e9a7a;
+  --danger: #ff6b8b;
+  --success: #8fe3c0;
+  --muted: #c7b3dc;
+  --panel: rgba(42, 24, 70, 0.72);
+  --panel-line: rgba(255, 194, 214, 0.28);
   --brass: var(--amber);
   --brass-soft: var(--amber-soft);
   --ivory: var(--sepia);
   --ink: var(--asphalt);
 
-  --font-display: 'Oswald', 'Arial Narrow', system-ui, sans-serif;
-  --font-body: 'Barlow', system-ui, sans-serif;
+  --font-display: 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
+  --font-body: 'Jost', system-ui, sans-serif;
   /* Chiffres : gras, larges, chasse fixe, lisibles de loin sur la télé. */
   --font-num: 'Barlow', 'Arial Black', system-ui, sans-serif;
-  --cut: 0.9rem;
+  --cut: 0rem;
+  --radius: 1.1rem;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   color-scheme: dark;
   font-family: var(--font-body);
   color: var(--sepia);
-  background: var(--asphalt);
+  background: var(--plum);
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
@@ -60,48 +71,23 @@ body,
   min-height: 100%;
 }
 
-/* Ciel de fin de journée : acier en haut, horizon ambre, rue sombre. */
+/* Ciel de fin de journée : lavande en haut, rose, horizon pêche, soleil bas à droite. */
 body {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 70% 40% at 70% 78%, rgba(255, 138, 61, 0.28), transparent 70%),
-    radial-gradient(ellipse 90% 45% at 30% 85%, rgba(240, 168, 58, 0.18), transparent 70%),
-    linear-gradient(180deg, #10141b 0%, #1d2430 30%, #3a3033 58%, #6b4430 74%, #1a1310 88%, var(--asphalt) 100%);
+    radial-gradient(circle at 74% 58%, rgba(255, 246, 214, 0.95) 0 2.2vw, rgba(255, 214, 170, 0.55) 4vw, rgba(255, 170, 160, 0.25) 14vw, transparent 30vw),
+    linear-gradient(180deg, #7d6aae 0%, #a57fc0 22%, #d98fbd 46%, #f4a6b0 62%, #ffc49a 76%, #b989c9 92%, #7a5aa6 100%);
   background-attachment: fixed;
 }
 
-/* Grain de pellicule + vignette, par-dessus tout, sans capter les clics. */
-body::before,
+/* Voile violet bas d'écran pour la lisibilité, sans capter les clics. */
 body::after {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 100;
-}
-body::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.85 0 0 0 0 0.75 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.14;
-  mix-blend-mode: overlay;
-  animation: grain 0.9s steps(4) infinite;
-}
-body::after {
-  background: radial-gradient(ellipse 110% 95% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
-}
-
-@keyframes grain {
-  0% {
-    transform: translate(0, 0);
-  }
-  25% {
-    transform: translate(-3%, 2%);
-  }
-  50% {
-    transform: translate(2%, -3%);
-  }
-  75% {
-    transform: translate(-1%, 3%);
-  }
+  background: radial-gradient(ellipse 120% 100% at 50% 40%, transparent 60%, rgba(46, 22, 80, 0.45) 100%);
 }
 
 /* La TV : tout est en rem, la taille de base suit la largeur de l'écran. */
@@ -118,9 +104,9 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.14em;
   margin: 0;
   line-height: 1.05;
 }
@@ -136,46 +122,46 @@ button {
 
 /* Coins coupés façon HUD de rue */
 .cut {
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  border-radius: var(--radius, 1.1rem);
 }
 
 .btn {
-  --cut: 0.55rem;
   appearance: none;
   border: 0;
-  background: linear-gradient(180deg, rgba(233, 220, 194, 0.14), rgba(233, 220, 194, 0.06));
-  box-shadow: inset 0 0 0 2px rgba(240, 168, 58, 0.4);
-  color: var(--sepia);
-  padding: 0.7em 1.5em;
+  border-radius: 999px;
+  background: rgba(255, 240, 248, 0.12);
+  box-shadow: inset 0 0 0 2px rgba(255, 194, 214, 0.55);
+  color: var(--cream);
+  padding: 0.7em 1.6em;
   font-family: var(--font-display);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   cursor: pointer;
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
   transition: transform 160ms var(--ease), background 160ms, box-shadow 160ms, color 160ms;
 }
 .btn:hover:not(:disabled) {
-  background: rgba(240, 168, 58, 0.2);
+  background: rgba(255, 194, 214, 0.24);
 }
 .btn:disabled {
-  opacity: 0.38;
+  opacity: 0.4;
   cursor: not-allowed;
 }
+/* Bouton principal : pastille rose bonbon, texte prune. */
 .btn-primary {
-  background: linear-gradient(180deg, #ffd08a 0%, var(--amber) 45%, #c47a1c 100%);
-  box-shadow: none;
-  color: #1a1006;
+  background: linear-gradient(180deg, #ffc8da 0%, var(--pink) 100%);
+  box-shadow: 0 0.35rem 1.2rem rgba(255, 110, 160, 0.35);
+  color: #3b1640;
 }
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ffe0ad 0%, #ffb64e 45%, #d6892a 100%);
+  background: linear-gradient(180deg, #ffd8e5 0%, #ffa3c0 100%);
 }
 .btn-danger {
-  box-shadow: inset 0 0 0 2px rgba(255, 74, 61, 0.65);
-  color: #ffcabe;
+  box-shadow: inset 0 0 0 2px rgba(255, 107, 139, 0.75);
+  color: #ffd0dc;
 }
 .btn-small {
-  padding: 0.4em 1em;
+  padding: 0.4em 1.1em;
   font-size: 0.85em;
 }
 
@@ -186,38 +172,37 @@ button {
 }
 html.tv button:focus {
   outline: none;
-  box-shadow: inset 0 0 0 3px var(--amber-soft), inset 0 0 1.2rem rgba(255, 176, 74, 0.45);
+  box-shadow: inset 0 0 0 3px var(--amber-soft), inset 0 0 1.2rem rgba(255, 176, 205, 0.45);
   filter: brightness(1.2);
   transform: scale(1.06);
 }
 
 .panel {
-  --cut: 1rem;
   background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--panel-line);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
-  backdrop-filter: blur(4px);
+  box-shadow: inset 0 0 0 1px var(--panel-line), 0 1rem 3rem rgba(46, 18, 80, 0.35);
+  border-radius: var(--radius);
+  backdrop-filter: blur(10px) saturate(1.2);
 }
 
-/* Tapis de jeu : feutre pétrole usé, bord cuir, surpiqûre ambre. */
+/* Tapis de jeu : feutre lagon, bord lilas, surpiqûre rose. */
 .felt {
   background:
-    radial-gradient(ellipse 65% 55% at 50% 30%, rgba(255, 196, 120, 0.16), transparent 70%),
-    radial-gradient(ellipse 80% 70% at 50% 40%, #285a52, transparent 80%),
-    linear-gradient(165deg, #22504a 0%, var(--felt) 45%, var(--felt-deep) 100%);
+    radial-gradient(ellipse 65% 55% at 50% 30%, rgba(255, 220, 200, 0.14), transparent 70%),
+    radial-gradient(ellipse 80% 70% at 50% 40%, #2a8590, transparent 80%),
+    linear-gradient(165deg, #23808a 0%, var(--felt) 45%, var(--felt-deep) 100%);
   border: 0.7rem solid var(--leather);
   box-shadow:
-    inset 0 0 0 0.18rem rgba(240, 168, 58, 0.18),
-    inset 0 0 0 0.32rem rgba(0, 0, 0, 0.35),
-    inset 0 0 6rem rgba(0, 0, 0, 0.6),
-    0 2rem 5rem rgba(0, 0, 0, 0.7);
+    inset 0 0 0 0.18rem rgba(255, 194, 214, 0.25),
+    inset 0 0 0 0.32rem rgba(0, 0, 0, 0.25),
+    inset 0 0 6rem rgba(10, 30, 50, 0.5),
+    0 2rem 5rem rgba(46, 18, 80, 0.55);
   position: relative;
 }
 .felt::before {
   content: '';
   position: absolute;
   inset: 0.6rem;
-  border: 2px dashed rgba(240, 168, 58, 0.22);
+  border: 2px dashed rgba(255, 194, 214, 0.3);
   border-radius: inherit;
   pointer-events: none;
 }
@@ -235,8 +220,9 @@ html.tv button:focus {
 
 .kicker {
   font-family: var(--font-display);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.32em;
+  letter-spacing: 0.4em;
   font-size: 0.8em;
   color: var(--amber);
 }
@@ -255,10 +241,10 @@ html.tv button:focus {
 @keyframes pulse-ring {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 176, 74, 0.6);
+    box-shadow: 0 0 0 0 rgba(255, 176, 205, 0.6);
   }
   50% {
-    box-shadow: 0 0 0 0.6rem rgba(255, 176, 74, 0);
+    box-shadow: 0 0 0 0.6rem rgba(255, 176, 205, 0);
   }
 }
 

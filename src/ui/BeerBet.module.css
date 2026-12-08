@@ -26,7 +26,7 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   font-size: calc(var(--h) * 0.72);
-  color: var(--amber-soft, #ffc46b);
+  color: var(--amber-soft, #ffd0a0);
   text-shadow: 0 0.1rem 0.4rem rgba(0, 0, 0, 0.7);
   padding-bottom: calc(var(--h) * 0.06);
 }

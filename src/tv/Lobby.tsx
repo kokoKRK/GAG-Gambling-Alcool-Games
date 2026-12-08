@@ -168,7 +168,7 @@ function Invite() {
   useEffect(() => {
     if (!url) return
     let alive = true
-    QRCode.toDataURL(url, { margin: 1, width: 320, color: { dark: '#09090b', light: '#f4ecdc' } })
+    QRCode.toDataURL(url, { margin: 1, width: 320, color: { dark: '#2a1640', light: '#fff4ec' } })
       .then((data) => alive && setQr(data))
       .catch(() => alive && setQr(null))
     return () => {
