@@ -147,8 +147,8 @@ export function RouletteTv() {
         title: 'Faites vos jeux',
         status:
           cap === 0
-            ? 'Réserve vide : recharge-la pour miser.'
-            : `Misé 🍺 ${total}/${cap} gorgées (réserve ${stockOf(p)})${ready[p.id] ? ' · prêt ✓' : ''}`,
+            ? 'Plus de jetons : rachète-en pour miser.'
+            : `Misé 🍺 ${total}/${cap} gorgées (jetons : ${stockOf(p)})${ready[p.id] ? ' · prêt ✓' : ''}`,
         info: mine.map((b) => `${betLabel(b.bet)} : 🍺 ${sipLabel(b.stake)}`),
         buttons: [
           ...chips.map((n) => ({ id: `chip:${n}`, label: String(n), tone: 'chip' as const, active: n === myChip })),

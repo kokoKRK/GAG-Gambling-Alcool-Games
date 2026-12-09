@@ -6,12 +6,14 @@
 import { create } from 'zustand'
 import { generateRoomCode } from '../core/roomCode'
 import { usePartyStore } from '../core/party'
-import { stockOf, type SipEvent } from '../core/sips'
+import { boardRows, requestTokens, stockOf, type SipEvent } from '../core/sips'
 import { deriveSharedKey, generateKeyPair, open, samePublicKey, seal, type KeyPairJwk } from './crypto'
 import { openLink, type Link, type LinkStatus } from './link'
 import {
   type PhoneInbox,
+  APPROVE_PREFIX,
   cleanName,
+  DENY_PREFIX,
   GIVE_PREFIX,
   REBUY_PREFIX,
   idleView,
@@ -118,6 +120,7 @@ function refreshPhones() {
       }
     })
   useRemoteHost.setState({ phones })
+  schedulePush() // le chef 👑 peut changer quand un téléphone se déconnecte
 }
 
 function touch(pid: string) {
@@ -136,9 +139,21 @@ function schedulePush() {
   })
 }
 
+/** Chef du salon : premier joueur dont le téléphone est connecté (comme `hostId` côté TV). */
+function currentHost(players: { id: string }[]): string | null {
+  const phones = useRemoteHost.getState().phones
+  return (players.find((p) => phones.some((ph) => ph.pid === p.id && ph.online)) ?? players[0])?.id ?? null
+}
+
 async function pushViews(force = false) {
   if (!saved) return
   const party = usePartyStore.getState()
+  const host = currentHost(party.players)
+  const rows = boardRows(party.players, party.events, party.board?.fromEvent ?? Number.MAX_SAFE_INTEGER)
+  const approvals = party.requests.flatMap((r) => {
+    const p = party.players.find((x) => x.id === r.pid)
+    return p ? [{ pid: r.pid, name: p.name, color: p.color, sips: r.sips, shots: r.shots, n: requestTokens(r) }] : []
+  })
   for (const pid of Object.keys(saved.phones)) {
     const key = sharedKeys.get(pid)
     if (!key) continue
@@ -161,7 +176,15 @@ async function pushViews(force = false) {
       given: player.given,
       toGive: player.toGive,
       stock: stockOf(player),
-      mates: party.players.filter((p) => p.id !== pid).map((p) => ({ id: p.id, name: p.name, color: p.color })),
+      mates: party.players
+        .filter((p) => p.id !== pid)
+        .map((p) => ({ id: p.id, name: p.name, color: p.color, toDrink: rows.find((r) => r.id === p.id)?.toDrink ?? 0, drunk: p.drunk })),
+      rebuy: (() => {
+        const r = party.requests.find((x) => x.pid === pid)
+        return r ? { sips: r.sips, shots: r.shots, n: requestTokens(r) } : undefined
+      })(),
+      host: pid === host,
+      approvals: pid === host && approvals.length > 0 ? approvals : undefined,
       game: tableGame,
       view,
       inbox: inboxFor(party.events, party.players, pid),
@@ -240,8 +263,21 @@ async function onMessage(msg: LinkMessage) {
         return
       }
       if (action.startsWith(REBUY_PREFIX)) {
-        const how = action.slice(REBUY_PREFIX.length)
-        if (how === 'shots' || how === 'culsec') usePartyStore.getState().rebuy(msg.pid, how)
+        const rest = action.slice(REBUY_PREFIX.length)
+        const party = usePartyStore.getState()
+        if (rest === 'cancel') party.cancelRebuy(msg.pid)
+        else {
+          const m = /^(\d{1,2}):(\d{1,2})$/.exec(rest)
+          if (m) party.requestRebuy(msg.pid, Number(m[1]), Number(m[2]))
+        }
+        return
+      }
+      if (action.startsWith(APPROVE_PREFIX) || action.startsWith(DENY_PREFIX)) {
+        // Seul le chef du salon valide (il a vu le joueur boire)
+        const party = usePartyStore.getState()
+        if (msg.pid !== currentHost(party.players)) return
+        if (action.startsWith(APPROVE_PREFIX)) party.approveRebuy(action.slice(APPROVE_PREFIX.length))
+        else party.denyRebuy(action.slice(DENY_PREFIX.length))
         return
       }
       tableHandler?.(msg.pid, action)

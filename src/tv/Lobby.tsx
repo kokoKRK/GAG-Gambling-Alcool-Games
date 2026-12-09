@@ -5,6 +5,7 @@ import { useRemoteHost } from '../remote/hostStore'
 import { joinUrl, type PhoneView } from '../remote/protocol'
 import { usePhoneViews } from '../remote/usePhoneViews'
 import { stockOf } from '../core/sips'
+import { ChipIcon } from '../ui/ChipIcon'
 import { hostId, useSeated } from './players'
 import styles from './tv.module.css'
 
@@ -95,7 +96,7 @@ export function Lobby() {
                   {p.id === host && <span className={styles.crown}> 👑</span>}
                 </span>
                 <span className="muted">{p.online ? '📱' : 'hors ligne'}</span>
-                <span className="num" title="Réserve : gorgées qu'il reste à miser">🎲 {stockOf(p)}</span>
+                <span className="num" title="Jetons : gorgées qu'il reste à miser"><ChipIcon /> {stockOf(p)}</span>
                 <span className="num" title="Gorgées bues">🍺 {p.drunk}</span>
                 {p.toGive > 0 && (
                   <button type="button" className="btn btn-small" onClick={() => giveRandomly(p.id)}>

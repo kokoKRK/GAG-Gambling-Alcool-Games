@@ -44,6 +44,24 @@ export interface PhoneMate {
   id: string
   name: string
   color: string
+  /** Gorgées à boire pour cette manche (mise perdue + reçues). */
+  toDrink: number
+  /** Total bu sur la soirée. */
+  drunk: number
+}
+
+/** Demande de rachat de jetons (attente de validation du chef). */
+export interface PhoneRebuy {
+  sips: number
+  shots: number
+  /** Jetons demandés. */
+  n: number
+}
+
+export interface PhoneApproval extends PhoneRebuy {
+  pid: string
+  name: string
+  color: string
 }
 
 /** Vue envoyée au téléphone : vue de table + compteurs de gorgées. */
@@ -55,10 +73,16 @@ export interface PhoneEnvelope {
   given: number
   /** Gorgées gagnées à distribuer (boutons « give:<id> »). */
   toGive: number
-  /** Réserve : gorgées qu'il reste à miser (0 = recharge obligatoire). */
+  /** Jetons qu'il reste à miser (0 = rachat obligatoire). */
   stock: number
   /** Les autres joueurs (pour distribuer). */
   mates: PhoneMate[]
+  /** Ma demande de rachat en attente. */
+  rebuy?: PhoneRebuy
+  /** Chef du salon : demandes de rachat à valider. */
+  approvals?: PhoneApproval[]
+  /** Vrai sur le téléphone du chef 👑. */
+  host?: boolean
   game: string | null
   view: PhoneView
   /** Dernières gorgées reçues d'un autre joueur (pop-up sur le téléphone). */
@@ -75,8 +99,11 @@ export interface PhoneInbox {
 
 /** Préfixe des actions « donner une gorgée à … », gérées par la TV hors des tables. */
 export const GIVE_PREFIX = 'give:'
-/** Recharge de la réserve : « rebuy:shots » ou « rebuy:culsec ». */
+/** Rachat de jetons : « rebuy:<gorgées>:<shots> », ou « rebuy:cancel ». */
 export const REBUY_PREFIX = 'rebuy:'
+/** Chef du salon : « approve:<pid> » / « deny:<pid> ». */
+export const APPROVE_PREFIX = 'approve:'
+export const DENY_PREFIX = 'deny:'
 
 /** Clé publique ECDH au format JWK (P-256). */
 export type PublicJwk = JsonWebKey

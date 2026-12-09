@@ -31,7 +31,7 @@ export function PokerTv() {
   const [result, setResult] = useState<HandResult | null>(null)
   const lastButton = useRef<string | null>(null)
   const host = hostId(players)
-  // Tapis de chaque joueur = sa réserve de gorgées (10 max). Réserve vide : il recharge avant de rejouer.
+  // Tapis de chaque joueur = ses jetons (10 max). Plus de jetons : il en rachète avant de rejouer.
   const online = players.filter((p) => p.online && stockOf(p) > 0)
   const inHand = table && table.phase !== 'settled'
   const current = table && table.currentPlayerIndex >= 0 ? table.players[table.currentPlayerIndex] : undefined
@@ -97,10 +97,10 @@ export function PokerTv() {
         title: table ? 'Main en cours' : 'Poker',
         status:
           stockOf(p) === 0
-            ? 'Réserve vide : recharge-la pour jouer.'
+            ? 'Plus de jetons : rachète-en pour jouer.'
             : table
               ? 'Tu joueras à la prochaine main.'
-              : `Ton tapis = ta réserve : ${sipLabel(stockOf(p))}.`,
+              : `Ton tapis = tes jetons : ${stockOf(p)}.`,
         buttons: [...dealBtn, ...extra],
       }
       continue
@@ -174,7 +174,7 @@ export function PokerTv() {
               table?.community[i] ? <CardRow key={i} cards={[table.community[i]]} size="lg" baseDelay={i < 3 ? i * 650 : 0} /> : <div key={i} className={styles.cardSlot} />,
             )}
           </div>
-          <p className={styles.rule}>Blindes 1/2 · tapis = ta réserve (10 max) · perdu = bois ta mise, gagné = distribue</p>
+          <p className={styles.rule}>Blindes 1/2 · tapis = tes jetons (10 max) · perdu = bois ta mise, gagné = distribue</p>
         </div>
 
         <div className={styles.seats}>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { usePartyStore } from '../core/party'
 import { boardRows, stockOf } from '../core/sips'
+import { ChipIcon } from '../ui/ChipIcon'
 import { hostId, nameOf, useSeated } from './players'
 import styles from './Scoreboard.module.css'
 
@@ -25,7 +26,8 @@ export function Scoreboard() {
   const lastGive = [...events].reverse().find((e) => e.kind === 'give' && e.id > board.fromEvent)
   const pending = rows.reduce((s, r) => s + r.toGive, 0)
   const host = hostId(players)
-  const reserve = (id: string) => stockOf(players.find((p) => p.id === id) ?? { stock: 0 })
+  const tokens = (id: string) => stockOf(players.find((p) => p.id === id) ?? { stock: 0 })
+  const solo = players.length < 2
 
   return (
     <div className={styles.overlay} role="region" aria-label="Tableau des scores">
@@ -39,7 +41,7 @@ export function Scoreboard() {
             <span role="columnheader">Joueur</span>
             <span role="columnheader">À boire</span>
             <span role="columnheader">À distribuer</span>
-            <span role="columnheader">Réserve</span>
+            <span role="columnheader">Jetons</span>
             <span role="columnheader">Total bu</span>
           </div>
           {rows.map((r) => (
@@ -56,11 +58,20 @@ export function Scoreboard() {
               </span>
               <span role="cell" className={styles.giveCell}>
                 <b key={r.toGive} className={`num ${styles.big} ${r.toGive > 0 ? styles.give : styles.zero}`}>
-                  {r.toGive}
+                  {solo ? r.won : r.toGive}
                 </b>
+                {solo && r.won > 0 && <small className={styles.sub}>seul à table</small>}
+                {!solo && r.won > 0 && r.toGive === 0 && <small className={styles.sub}>✓ tout distribué</small>}
+                {!solo && r.won > 0 && r.toGive > 0 && r.toGive < r.won && <small className={styles.sub}>sur {r.won} gagnées</small>}
               </span>
-              <span role="cell" className={`num ${styles.total} ${reserve(r.id) === 0 ? styles.drink : ''}`}>
-                {reserve(r.id) === 0 ? 'À SEC' : reserve(r.id)}
+              <span role="cell" className={`num ${styles.total} ${tokens(r.id) === 0 ? styles.drink : ''}`}>
+                {tokens(r.id) === 0 ? (
+                  'À SEC'
+                ) : (
+                  <>
+                    <ChipIcon size="0.8em" /> {tokens(r.id)}
+                  </>
+                )}
               </span>
               <span role="cell" className={`num ${styles.total}`}>
                 {r.drunk}
@@ -75,8 +86,10 @@ export function Scoreboard() {
             </p>
           )}
           <p className="muted">
-            {pending > 0
-              ? 'Gagnants : touchez un joueur sur votre téléphone pour lui faire boire vos gorgées.'
+            {solo
+              ? `Seul à table : tes gains sont pour la gloire. ${nameOf(players, host ?? '')} lance la suite depuis son téléphone.`
+              : pending > 0
+              ? 'Gagnants : sur votre téléphone, touchez un joueur dans le tableau pour lui faire boire une gorgée.'
               : `Tout le monde boit ! ${nameOf(players, host ?? '')} lance la suite depuis son téléphone.`}
           </p>
         </footer>

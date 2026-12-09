@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { usePartyStore } from '../core/party'
-import { REBUY_LABEL } from '../core/sips'
+import { rebuyLabel, tokenLabel } from '../core/sips'
 import { Celebration } from '../ui/Celebration'
 import { nameOf } from './players'
 
 const SHOW_MS = 4500
 
-/** Toute la table voit qui recharge sa réserve, et à quel prix. */
+/** Toute la table voit qui rachète des jetons, et ce qu'il a bu (validé par le chef). */
 export function RebuyBanner() {
   const events = usePartyStore((s) => s.events)
   const players = usePartyStore((s) => s.players)
@@ -26,8 +26,8 @@ export function RebuyBanner() {
   return (
     <Celebration
       key={last.id}
-      title={last.how === 'shots' ? '5 SHOTS !' : 'CUL SEC !'}
-      subtitle={`${nameOf(players, last.pid)} recharge ${last.n} gorgées contre ${REBUY_LABEL[last.how]}`}
+      title={`+${last.n} JETON${last.n > 1 ? 'S' : ''} !`}
+      subtitle={`${nameOf(players, last.pid)} a bu ${rebuyLabel(last)} : ${tokenLabel(last.n)} validé${last.n > 1 ? 's' : ''} par le chef`}
     />
   )
 }

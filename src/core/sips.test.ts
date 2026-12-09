@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { applyResults, betCap, boardRows, rebuy, giveSips, partyAwards, pickColor, uniqueName, type Player, type SipEvent } from './sips'
+import { applyResults, betCap, boardRows, canRequest, rebuy, giveSips, partyAwards, pickColor, uniqueName, type Player, type SipEvent } from './sips'
 
 const p = (id: string, extra: Partial<Player> = {}): Player => ({
-  id, name: id, color: '#fff', drunk: 0, given: 0, toGive: 0, stock: 10, rebuys: 0, ...extra,
+  id, name: id, color: '#fff', drunk: 0, given: 0, toGive: 0, stock: 10, rebuys: 0, shots: 0, ...extra,
 })
 
 describe('gorgées', () => {
@@ -43,10 +43,7 @@ describe('gorgées', () => {
 
 describe('boardRows', () => {
   it('compte les pertes de la manche et les gorgées reçues, pas celles d’avant', () => {
-    const players = [
-      { id: 'a', name: 'Léa', color: '#1', drunk: 5, given: 0, toGive: 2, stock: 10, rebuys: 0 },
-      { id: 'b', name: 'Tom', color: '#2', drunk: 4, given: 0, toGive: 0, stock: 10, rebuys: 0 },
-    ]
+    const players = [p('a', { name: 'Léa', drunk: 5, toGive: 2 }), p('b', { name: 'Tom', drunk: 4 })]
     const events: SipEvent[] = [
       { id: 1, at: 0, kind: 'drink', pid: 'b', n: 9, reason: 'avant' },
       { id: 2, at: 1, kind: 'drink', pid: 'b', n: 3, reason: 'BJ' },
@@ -55,10 +52,10 @@ describe('boardRows', () => {
     ]
     const rows = boardRows(players, events, 1)
     expect(rows[0]).toMatchObject({ id: 'b', toDrink: 4, toGive: 0 })
-    expect(rows[1]).toMatchObject({ id: 'a', toDrink: 0, toGive: 2 })
+    expect(rows[1]).toMatchObject({ id: 'a', toDrink: 0, toGive: 2, won: 3 })
   })
 
-  it('la réserve baisse quand on perd, se recharge à 10 quand elle est vide', () => {
+  it('les jetons baissent quand on perd ; rachat : 1 gorgée = 1 jeton, 1 shot = 3 jetons, 10 max', () => {
     let out = applyResults([p('a', { stock: 4 }), p('b')], [
       { pid: 'a', drink: 6, win: 0, reason: 'x' },
       { pid: 'b', drink: 0, win: 3, reason: 'x' },
@@ -67,8 +64,17 @@ describe('boardRows', () => {
     expect(out[1].stock).toBe(10)
     expect(betCap(out[0], 5)).toBe(0)
     expect(betCap(out[1], 5)).toBe(5)
-    expect(rebuy(out, 'b')).toBeNull()
-    out = rebuy(out, 'a')!
-    expect(out[0]).toMatchObject({ stock: 10, rebuys: 1 })
+    // b a déjà 10 jetons : rien à racheter
+    expect(canRequest(out[1], 1, 0)).toBe(false)
+    expect(rebuy(out, { pid: 'b', sips: 1, shots: 0 })).toBeNull()
+    // a : 2 gorgées + 2 shots = 8 jetons
+    expect(canRequest(out[0], 2, 2)).toBe(true)
+    expect(canRequest(out[0], 0, 4)).toBe(false) // 12 > 10
+    expect(canRequest(out[0], 0, 0)).toBe(false)
+    out = rebuy(out, { pid: 'a', sips: 2, shots: 2 })!
+    expect(out[0]).toMatchObject({ stock: 8, drunk: 8, shots: 2, rebuys: 1 })
+    expect(rebuy(out, { pid: 'a', sips: 0, shots: 1 })).toBeNull() // 11 > 10
+    out = rebuy(out, { pid: 'a', sips: 2, shots: 0 })!
+    expect(out[0]).toMatchObject({ stock: 10, drunk: 10 })
   })
 })

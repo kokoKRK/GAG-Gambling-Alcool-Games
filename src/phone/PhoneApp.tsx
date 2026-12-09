@@ -1,8 +1,18 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
-import { REBUY_LABEL, sipLabel, START_STOCK } from '../core/sips'
+import { rebuyLabel, sipLabel, START_STOCK, TOKENS_PER_SHOT, TOKENS_PER_SIP, tokenLabel } from '../core/sips'
 import { usePhoneStore } from '../remote/phoneStore'
-import { GIVE_PREFIX, readJoinCode, REBUY_PREFIX, type PhoneButton } from '../remote/protocol'
+import {
+  APPROVE_PREFIX,
+  DENY_PREFIX,
+  GIVE_PREFIX,
+  readJoinCode,
+  REBUY_PREFIX,
+  type PhoneApproval,
+  type PhoneButton,
+  type PhoneEnvelope,
+} from '../remote/protocol'
 import { Celebration } from '../ui/Celebration'
+import { ChipIcon } from '../ui/ChipIcon'
 import { CardRow } from '../ui/PlayingCard'
 import { Skyline } from '../ui/Skyline'
 import styles from './phone.module.css'
@@ -101,16 +111,20 @@ function Controller() {
   const code = usePhoneStore((s) => s.code)
   const press = usePhoneStore((s) => s.press)
   const leave = usePhoneStore((s) => s.leave)
+  const [buying, setBuying] = useState(false)
   const { view } = envelope
+  const showBuy = !envelope.rebuy && (envelope.stock === 0 || buying) && envelope.stock < START_STOCK
 
   return (
     <main className={`${styles.page} ${styles.controller} ${view.yourTurn ? styles.turn : ''}`} aria-live="polite">
       <header className={styles.bar} style={{ '--seat': envelope.color } as CSSProperties}>
         <span className={styles.dot} style={{ background: envelope.color }} />
         <strong className={styles.me}>{envelope.name}</strong>
-        <span className={`${styles.counter} ${envelope.stock === 0 ? styles.counterEmpty : ''}`} title="Réserve : gorgées qu'il te reste à miser">
-          <small>RÉSERVE</small>
-          {envelope.stock}
+        <span className={`${styles.counter} ${envelope.stock === 0 ? styles.counterEmpty : ''}`} title="Jetons : gorgées qu'il te reste à miser">
+          <small>JETONS</small>
+          <span className={styles.counterVal}>
+            <ChipIcon size="0.85em" /> {envelope.stock}
+          </span>
         </span>
         <span className={styles.counter} title="Gorgées bues">
           <small>BU</small>
@@ -122,24 +136,45 @@ function Controller() {
         </span>
       </header>
 
-      {envelope.toGive > 0 && (
-        <section className={styles.give} aria-labelledby="give-title">
-          <h2 id="give-title">Tu as {sipLabel(envelope.toGive)} à distribuer</h2>
-          <p>Touche un joueur pour lui faire boire une gorgée.</p>
-          <div className={styles.mates}>
-            {envelope.mates.map((m) => (
-              <button key={m.id} type="button" className={styles.mate} style={{ '--seat': m.color } as CSSProperties} onClick={() => void press(`${GIVE_PREFIX}${m.id}`)}>
-                <span className={styles.dot} style={{ background: m.color }} /> {m.name}
-              </button>
-            ))}
-          </div>
-        </section>
+      {envelope.toGive > 0 && <GiveTable envelope={envelope} onGive={(id) => void press(`${GIVE_PREFIX}${id}`)} />}
+
+      {envelope.stock > 0 && envelope.stock < START_STOCK && !envelope.rebuy && (
+        <button type="button" className={styles.buyLink} onClick={() => setBuying(true)}>
+          <ChipIcon size="1.1em" /> Racheter des jetons ({envelope.stock}/{START_STOCK})
+        </button>
+      )}
+      {envelope.rebuy && (
+        <div className={styles.pending} role="status">
+          <span>
+            ⏳ Demande au chef 👑 : <strong>+{tokenLabel(envelope.rebuy.n)}</strong> contre {rebuyLabel(envelope.rebuy)}
+          </span>
+          <button type="button" className={styles.link} onClick={() => void press(`${REBUY_PREFIX}cancel`)}>
+            Annuler
+          </button>
+        </div>
       )}
 
       {view.yourTurn && <div key={view.title} className={styles.turnFlash} aria-hidden />}
       {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} />}
       <ReceivedPopup />
-      {envelope.stock === 0 && <RebuyPanel onPick={(how) => void press(`${REBUY_PREFIX}${how}`)} />}
+      {showBuy && (
+        <RebuyPanel
+          stock={envelope.stock}
+          onSend={(sips, shots) => {
+            setBuying(false)
+            void press(`${REBUY_PREFIX}${sips}:${shots}`)
+          }}
+          onClose={envelope.stock > 0 ? () => setBuying(false) : undefined}
+        />
+      )}
+      {envelope.approvals && envelope.approvals.length > 0 && (
+        <ApprovalPanel
+          req={envelope.approvals[0]}
+          more={envelope.approvals.length - 1}
+          onApprove={(pid) => void press(`${APPROVE_PREFIX}${pid}`)}
+          onDeny={(pid) => void press(`${DENY_PREFIX}${pid}`)}
+        />
+      )}
 
       <h1 className={styles.viewTitle}>{view.title}</h1>
       {view.status && <p className={styles.status}>{view.status}</p>}
@@ -201,23 +236,121 @@ function ReceivedPopup() {
   )
 }
 
-/** Réserve vide : on la recharge contre 5 shots ou un cul sec, au choix. */
-function RebuyPanel({ onPick }: { onPick: (how: 'shots' | 'culsec') => void }) {
+/** Tableau des joueurs : touche une ligne pour faire boire une gorgée. */
+function GiveTable({ envelope, onGive }: { envelope: PhoneEnvelope; onGive: (id: string) => void }) {
+  return (
+    <section className={styles.give} aria-labelledby="give-title">
+      <h2 id="give-title">Tu as {sipLabel(envelope.toGive)} à distribuer</h2>
+      <p>Touche un joueur : il boit 1 gorgée. Le tableau de la télé suit en direct.</p>
+      <div className={styles.giveTable} role="table">
+        <div className={`${styles.giveRow} ${styles.giveHead}`} role="row">
+          <span role="columnheader">Joueur</span>
+          <span role="columnheader">À boire</span>
+          <span role="columnheader">Total bu</span>
+        </div>
+        {envelope.mates.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="row"
+            className={`${styles.giveRow} ${styles.mate}`}
+            style={{ '--seat': m.color } as CSSProperties}
+            onClick={() => onGive(m.id)}
+          >
+            <span role="cell" className={styles.mateName}>
+              <span className={styles.dot} style={{ background: m.color }} /> {m.name}
+            </span>
+            <b role="cell" key={m.toDrink} className={`num ${styles.mateDrink}`}>
+              {m.toDrink}
+            </b>
+            <span role="cell" className="num">
+              {m.drunk}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Racheter des jetons : 1 gorgée = 1 jeton, 1 shot = 3 jetons. Le chef valide. */
+function RebuyPanel({ stock, onSend, onClose }: { stock: number; onSend: (sips: number, shots: number) => void; onClose?: () => void }) {
+  const [sips, setSips] = useState(0)
+  const [shots, setShots] = useState(0)
+  const n = sips * TOKENS_PER_SIP + shots * TOKENS_PER_SHOT
+  const room = START_STOCK - stock - n
   return (
     <div className={styles.popupBackdrop} role="alertdialog" aria-modal="true" aria-labelledby="rebuy-title">
       <div className={`${styles.popup} ${styles.rebuy}`}>
-        <p className={styles.popupKicker}>Réserve à sec</p>
-        <h2 id="rebuy-title" className={styles.popupTitle}>Tu as perdu toutes tes gorgées</h2>
+        <p className={styles.popupKicker}>{stock === 0 ? 'Plus de jetons' : 'Racheter des jetons'}</p>
+        <h2 id="rebuy-title" className={styles.popupTitle}>
+          {stock === 0 ? 'Tu as perdu tous tes jetons' : `Tu as ${tokenLabel(stock)}`}
+        </h2>
         <p className={styles.rebuyLead}>
-          Pour récupérer <strong className="num">{START_STOCK}</strong> gorgées, choisis ton prix :
+          1 gorgée = <strong className="num">1</strong> jeton · 1 shot = <strong className="num">3</strong> jetons
+          <br />
+          <span className={styles.rebuyNote}>Maximum {START_STOCK} jetons en tout.</span>
         </p>
-        <button type="button" className="btn btn-primary" onClick={() => onPick('shots')}>
-          🥃 {REBUY_LABEL.shots}
+        <div className={styles.rebuyPick}>
+          <button type="button" className="btn" disabled={room < TOKENS_PER_SIP} onClick={() => setSips(sips + 1)}>
+            🍺 + 1 gorgée
+          </button>
+          <button type="button" className="btn" disabled={room < TOKENS_PER_SHOT} onClick={() => setShots(shots + 1)}>
+            🥃 + 1 shot
+          </button>
+        </div>
+        <p className={styles.rebuyTotal}>
+          <ChipIcon size="1.2em" /> <span className="num">+{n}</span> {n > 1 ? 'jetons' : 'jeton'}
+          {n > 0 && <small> · {rebuyLabel({ sips, shots })}</small>}
+        </p>
+        <button type="button" className="btn btn-primary" disabled={n === 0} onClick={() => onSend(sips, shots)}>
+          Demander au chef 👑
         </button>
-        <button type="button" className="btn btn-danger" onClick={() => onPick('culsec')}>
-          🍺 {REBUY_LABEL.culsec}
+        {n > 0 && (
+          <button
+            type="button"
+            className={styles.link}
+            onClick={() => {
+              setSips(0)
+              setShots(0)
+            }}
+          >
+            Remettre à zéro
+          </button>
+        )}
+        {onClose && (
+          <button type="button" className={styles.link} onClick={onClose}>
+            Fermer
+          </button>
+        )}
+        <p className={styles.rebuyNote}>Tu bois, le chef du salon vérifie et valide sur son téléphone.</p>
+      </div>
+    </div>
+  )
+}
+
+/** Téléphone du chef : il a vu le joueur boire, il valide (ou refuse) le rachat. */
+function ApprovalPanel({ req, more, onApprove, onDeny }: { req: PhoneApproval; more: number; onApprove: (pid: string) => void; onDeny: (pid: string) => void }) {
+  return (
+    <div className={`${styles.popupBackdrop} ${styles.top}`} role="alertdialog" aria-modal="true" aria-labelledby="approve-title">
+      <div key={req.pid} className={`${styles.popup} ${styles.rebuy}`} style={{ '--seat': req.color } as CSSProperties}>
+        <p className={styles.popupKicker}>👑 Validation du chef</p>
+        <h2 id="approve-title" className={styles.popupTitle}>
+          <span style={{ color: req.color }}>{req.name}</span> rachète des jetons
+        </h2>
+        <p className={styles.rebuyTotal}>
+          <ChipIcon size="1.2em" /> <span className="num">+{req.n}</span> {req.n > 1 ? 'jetons' : 'jeton'}
+        </p>
+        <p className={styles.rebuyLead}>
+          À boire devant toi : <strong>{rebuyLabel(req)}</strong>
+        </p>
+        <button type="button" className="btn btn-primary" onClick={() => onApprove(req.pid)}>
+          ✓ C'est bu, je valide
         </button>
-        <p className={styles.rebuyNote}>Toute la table le verra sur la télé. On boit, puis on rejoue.</p>
+        <button type="button" className="btn btn-danger" onClick={() => onDeny(req.pid)}>
+          ✕ Refuser
+        </button>
+        {more > 0 && <p className={styles.rebuyNote}>Encore {more} demande{more > 1 ? 's' : ''} après celle-ci.</p>}
       </div>
     </div>
   )

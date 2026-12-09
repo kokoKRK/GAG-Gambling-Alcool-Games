@@ -9,11 +9,13 @@ import {
   giveSips,
   MAX_PLAYERS,
   pickColor,
+  canRequest,
   rebuy,
+  requestTokens,
   START_STOCK,
   uniqueName,
-  type RebuyKind,
   type Player,
+  type RebuyRequest,
   type SipEvent,
   type SipResult,
 } from './sips'
@@ -60,8 +62,14 @@ interface PartyState {
   removePlayer: (id: string) => void
   applyRound: (results: SipResult[]) => void
   give: (from: string, to: string) => boolean
-  /** Réserve vide : 10 gorgées contre 5 shots ou un cul sec. */
-  rebuy: (pid: string, how: RebuyKind) => boolean
+  /** Demandes de rachat de jetons, en attente de validation par le chef (non sauvegardées). */
+  requests: RebuyRequest[]
+  /** Demande au chef : `sips` gorgées (+1 jeton chacune) et `shots` shots (+3 jetons chacun). */
+  requestRebuy: (pid: string, sips: number, shots: number) => boolean
+  cancelRebuy: (pid: string) => void
+  /** Le chef a vu le joueur boire : les jetons sont crédités. */
+  approveRebuy: (pid: string) => boolean
+  denyRebuy: (pid: string) => void
   /** Distribue au hasard ce qu'un joueur n'a pas donné (téléphone éteint…). */
   giveRandomly: (from: string) => void
   setMaxBet: (n: number) => void
@@ -76,6 +84,7 @@ export const usePartyStore = create<PartyState>()(
     (set, get) => ({
       ageOk: false,
       board: null,
+      requests: [],
       screen: 'lobby',
       players: [],
       settings: { maxBet: 5 },
@@ -98,21 +107,23 @@ export const usePartyStore = create<PartyState>()(
           toGive: 0,
           stock: START_STOCK,
           rebuys: 0,
+          shots: 0,
         }
         set({ players: [...players, player] })
         return null
       },
 
-      removePlayer: (id) => set((s) => ({ players: s.players.filter((p) => p.id !== id) })),
+      removePlayer: (id) =>
+        set((s) => ({ players: s.players.filter((p) => p.id !== id), requests: s.requests.filter((r) => r.pid !== id) })),
 
       applyRound: (results) => {
         const at = Date.now()
         const board: RoundBoard = { fromEvent: eventId, showAt: at + SCOREBOARD_DELAY_MS }
         const add: SipEvent[] = []
-        const solo = get().players.length < 2
+        // Seul à table, le gain est affiché mais il n'y a personne à qui le distribuer
         for (const r of results) {
           if (r.drink > 0) add.push({ id: ++eventId, at, kind: 'drink', pid: r.pid, n: r.drink, reason: r.reason })
-          if (r.win > 0 && !solo) add.push({ id: ++eventId, at, kind: 'win', pid: r.pid, n: r.win, reason: r.reason })
+          if (r.win > 0) add.push({ id: ++eventId, at, kind: 'win', pid: r.pid, n: r.win, reason: r.reason })
         }
         set((s) => ({ players: applyResults(s.players, results), events: pushEvents(s.events, add), board }))
       },
@@ -125,13 +136,33 @@ export const usePartyStore = create<PartyState>()(
         return true
       },
 
-      rebuy: (pid, how) => {
-        const next = rebuy(get().players, pid)
-        if (!next) return false
-        const ev: SipEvent = { id: ++eventId, at: Date.now(), kind: 'rebuy', pid, how, n: START_STOCK }
-        set((s) => ({ players: next, events: pushEvents(s.events, [ev]) }))
+      requestRebuy: (pid, sips, shots) => {
+        const { players, requests } = get()
+        const p = players.find((x) => x.id === pid)
+        if (!p || !canRequest(p, sips, shots)) return false
+        const req: RebuyRequest = { pid, sips, shots }
+        set({ requests: [...requests.filter((r) => r.pid !== pid), req] })
         return true
       },
+
+      cancelRebuy: (pid) => set((s) => ({ requests: s.requests.filter((r) => r.pid !== pid) })),
+
+      approveRebuy: (pid) => {
+        const { players, requests } = get()
+        const req = requests.find((r) => r.pid === pid)
+        if (!req) return false
+        const next = rebuy(players, req)
+        const rest = requests.filter((r) => r.pid !== pid)
+        if (!next) {
+          set({ requests: rest })
+          return false
+        }
+        const ev: SipEvent = { id: ++eventId, at: Date.now(), kind: 'rebuy', pid, sips: req.sips, shots: req.shots, n: requestTokens(req) }
+        set((s) => ({ players: next, requests: rest, events: pushEvents(s.events, [ev]) }))
+        return true
+      },
+
+      denyRebuy: (pid) => set((s) => ({ requests: s.requests.filter((r) => r.pid !== pid) })),
 
       giveRandomly: (from) => {
         for (;;) {
@@ -148,19 +179,23 @@ export const usePartyStore = create<PartyState>()(
 
       newParty: () =>
         set((s) => ({
-          players: s.players.map((p) => ({ ...p, drunk: 0, given: 0, toGive: 0, stock: START_STOCK, rebuys: 0 })),
+          players: s.players.map((p) => ({ ...p, drunk: 0, given: 0, toGive: 0, stock: START_STOCK, rebuys: 0, shots: 0 })),
           events: [],
+          requests: [],
           board: null,
           screen: 'lobby',
         })),
     }),
     {
       name: 'gag-party-v2',
-      version: 1,
-      // v0 → v1 : réserve de 10 gorgées par joueur
+      version: 2,
+      // v0 → v1 : 10 jetons par joueur ; v1 → v2 : shots bus pour racheter des jetons
       migrate: (old) => {
         const s = old as { players?: Player[] }
-        return { ...s, players: (s.players ?? []).map((p) => ({ ...p, stock: p.stock ?? START_STOCK, rebuys: p.rebuys ?? 0 })) } as never
+        return {
+          ...s,
+          players: (s.players ?? []).map((p) => ({ ...p, stock: p.stock ?? START_STOCK, rebuys: p.rebuys ?? 0, shots: p.shots ?? 0 })),
+        } as never
       },
       partialize: (s) => ({ ageOk: s.ageOk, players: s.players, settings: s.settings }),
     },

@@ -1,10 +1,10 @@
 /**
  * Économie de GAG : une seule monnaie, la **gorgée**.
  *
- * - Chacun a une réserve de 10 gorgées à miser (au maximum).
- * - On mise des gorgées prises dans sa réserve.
- * - Perdre : on boit sa mise, et elle sort de la réserve.
- * - Réserve vide : on la recharge (10 gorgées) contre 5 shots ou un cul sec.
+ * - Chacun a 10 jetons au départ (10 au maximum) : 1 jeton = 1 gorgée misée.
+ * - Perdre : on boit sa mise, et les jetons misés sont perdus.
+ * - Racheter des jetons : 1 gorgée bue = 1 jeton, 1 shot = 3 jetons,
+ *   validé par le chef du salon (il vérifie qu'on a bien bu).
  * - Gagner : on **distribue** ses gains aux autres joueurs, depuis son téléphone.
  *
  * Fonctions pures (testées) ; le store `party.ts` les applique.
@@ -20,17 +20,50 @@ export interface Player {
   given: number
   /** Gorgées gagnées pas encore distribuées. */
   toGive: number
-  /** Réserve : gorgées qu'il reste à miser (10 au départ, 10 au maximum). */
+  /** Jetons : gorgées qu'il reste à miser (10 au départ, 10 au maximum). */
   stock: number
-  /** Recharges payées (shots ou culs secs). */
+  /** Rachats de jetons validés. */
   rebuys: number
+  /** Shots bus pour racheter des jetons. */
+  shots: number
 }
 
-/** Réserve de départ (et maximum) de chaque joueur. */
+/** Jetons de départ (et maximum) de chaque joueur. */
 export const START_STOCK = 10
 
-export type RebuyKind = 'shots' | 'culsec'
-export const REBUY_LABEL: Record<RebuyKind, string> = { shots: '5 shots', culsec: '1 cul sec (verre plein)' }
+/** Rachat : 1 gorgée = 1 jeton, 1 shot = 3 jetons. */
+export const TOKENS_PER_SIP = 1
+export const TOKENS_PER_SHOT = 3
+
+/** Demande de rachat en attente de validation par le chef. */
+export interface RebuyRequest {
+  pid: string
+  sips: number
+  shots: number
+}
+
+export function requestTokens(r: Pick<RebuyRequest, 'sips' | 'shots'>): number {
+  return r.sips * TOKENS_PER_SIP + r.shots * TOKENS_PER_SHOT
+}
+
+/** Ex. « 2 gorgées + 1 shot ». */
+export function rebuyLabel(r: Pick<RebuyRequest, 'sips' | 'shots'>): string {
+  const parts: string[] = []
+  if (r.sips > 0) parts.push(sipLabel(r.sips))
+  if (r.shots > 0) parts.push(`${r.shots} shot${r.shots > 1 ? 's' : ''}`)
+  return parts.join(' + ') || 'rien'
+}
+
+export function tokenLabel(n: number): string {
+  return `${n} jeton${Math.abs(n) > 1 ? 's' : ''}`
+}
+
+/** Demande de rachat possible : au moins 1 jeton, sans dépasser 10 jetons. */
+export function canRequest(p: Pick<Player, 'stock'>, sips: number, shots: number): boolean {
+  if (!Number.isInteger(sips) || !Number.isInteger(shots) || sips < 0 || shots < 0) return false
+  const n = requestTokens({ sips, shots })
+  return n > 0 && stockOf(p) + n <= START_STOCK
+}
 
 /** Résultat d'une manche pour un joueur (déjà converti en gorgées). */
 export interface SipResult {
@@ -45,7 +78,8 @@ export type SipEvent =
   | { id: number; at: number; kind: 'drink'; pid: string; n: number; reason: string }
   | { id: number; at: number; kind: 'win'; pid: string; n: number; reason: string }
   | { id: number; at: number; kind: 'give'; pid: string; to: string; n: number }
-  | { id: number; at: number; kind: 'rebuy'; pid: string; how: RebuyKind; n: number }
+  /** Rachat validé : `n` jetons contre `sips` gorgées et `shots` shots. */
+  | { id: number; at: number; kind: 'rebuy'; pid: string; sips: number; shots: number; n: number }
 
 export const PLAYER_COLORS = ['#e0c56a', '#e46a5e', '#5fb3d9', '#7bd88f', '#c792ea', '#f29e4c', '#ef7fb0', '#9fd8cf']
 
@@ -67,21 +101,32 @@ export function applyResults(players: Player[], results: SipResult[]): Player[] 
   })
 }
 
-/** Réserve d'un joueur (anciennes sauvegardes sans réserve : pleine). */
+/** Jetons d'un joueur (anciennes sauvegardes sans jetons : 10). */
 export function stockOf(p: Pick<Player, 'stock'>): number {
   return typeof p.stock === 'number' ? Math.max(0, Math.min(START_STOCK, p.stock)) : START_STOCK
 }
 
-/** Mise maximale possible : la limite de la table, sans dépasser sa réserve. */
+/** Mise maximale possible : la limite de la table, sans dépasser ses jetons. */
 export function betCap(p: Pick<Player, 'stock'> | undefined, maxBet: number): number {
   return p ? Math.min(maxBet, stockOf(p)) : 0
 }
 
-/** Recharge la réserve (seulement quand elle est vide). */
-export function rebuy(players: Player[], pid: string): Player[] | null {
-  const p = players.find((x) => x.id === pid)
-  if (!p || stockOf(p) > 0) return null
-  return players.map((x) => (x.id === pid ? { ...x, stock: START_STOCK, rebuys: (x.rebuys ?? 0) + 1 } : x))
+/** Applique un rachat validé par le chef : jetons ajoutés, gorgées et shots comptés comme bus. */
+export function rebuy(players: Player[], req: RebuyRequest): Player[] | null {
+  const p = players.find((x) => x.id === req.pid)
+  const n = requestTokens(req)
+  if (!p || n <= 0 || req.sips < 0 || req.shots < 0 || stockOf(p) + n > START_STOCK) return null
+  return players.map((x) =>
+    x.id === req.pid
+      ? {
+          ...x,
+          stock: stockOf(x) + n,
+          drunk: x.drunk + req.sips,
+          shots: (x.shots ?? 0) + req.shots,
+          rebuys: (x.rebuys ?? 0) + 1,
+        }
+      : x,
+  )
 }
 
 /** `from` donne `n` gorgée(s) à `to`. Renvoie `null` si le don est impossible. */
@@ -136,6 +181,8 @@ export interface BoardRow {
   toDrink: number
   /** Gagné, encore à distribuer. */
   toGive: number
+  /** Gorgées gagnées pendant cette manche. */
+  won: number
   /** Total bu sur la soirée. */
   drunk: number
 }
@@ -143,12 +190,22 @@ export interface BoardRow {
 /** Tableau des scores d'une manche, à partir des événements postérieurs à `fromEvent`. */
 export function boardRows(players: Player[], events: SipEvent[], fromEvent: number): BoardRow[] {
   const toDrink = new Map<string, number>()
+  const won = new Map<string, number>()
   for (const e of events) {
     if (e.id <= fromEvent) continue
     const target = e.kind === 'drink' ? e.pid : e.kind === 'give' ? e.to : null
     if (target) toDrink.set(target, (toDrink.get(target) ?? 0) + e.n)
+    if (e.kind === 'win') won.set(e.pid, (won.get(e.pid) ?? 0) + e.n)
   }
   return players
-    .map((p) => ({ id: p.id, name: p.name, color: p.color, toDrink: toDrink.get(p.id) ?? 0, toGive: p.toGive, drunk: p.drunk }))
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      toDrink: toDrink.get(p.id) ?? 0,
+      toGive: p.toGive,
+      won: won.get(p.id) ?? 0,
+      drunk: p.drunk,
+    }))
     .sort((a, b) => b.toDrink - a.toDrink || b.toGive - a.toGive)
 }
