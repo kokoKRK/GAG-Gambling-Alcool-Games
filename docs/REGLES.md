@@ -13,7 +13,8 @@
 
 ## Blackjack
 
-- Sabot de 6 jeux, le croupier tire jusqu’à 17 (reste sur 17 souple).
+- Sabot de 6 jeux, **donne européenne** : le croupier ne reçoit qu’une carte au départ. Sa 2e carte n’est tirée qu’**après le tour du dernier joueur** (comme sur les blackjacks de casino en ligne) : tu joues toujours ta main, même face à un As ou un 10.
+- Le croupier tire jusqu’à 17 (reste sur 17 souple). S’il fait blackjack avec ses deux premières cartes, il bat toutes les mains sauf un blackjack (égalité), mises doublées et splittées comprises.
 - Tirer autant de fois que tu veux (tant que tu ne dépasses pas 21), rester, doubler sur 2 cartes (aussi après un split : tu reçois une seule carte et ta main s’arrête), séparer deux cartes de même valeur, re-séparer jusqu’à 4 mains au total (As séparés : une carte chacun).
 - Gagné : distribue ta mise. **Blackjack** : distribue 1,5× (arrondi au-dessus). Égalité : rien. Perdu ou sauté : bois ta mise (doublée si tu as doublé).
 

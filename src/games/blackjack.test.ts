@@ -24,7 +24,7 @@ describe('blackjack', () => {
   })
 
   it('perdre = boire sa mise, gagner = distribuer', () => {
-    // donne : A=10, B=9, croupier=10 ; A=9, B=7, croupier=8  → A 19, B 16, croupier 18
+    // donne : A=10, B=9, croupier=10 ; A=9, B=7 ; 2e carte du croupier=8  → A 19, B 16, croupier 18
     let s = deal(rigged(['10', '9', '10', '9', '7', '8']), { A: 2, B: 3 })
     expect(s.phase).toBe('playing')
     s = act(s, 'A', 'stand')
@@ -44,8 +44,8 @@ describe('blackjack', () => {
   })
 
   it('doubler double la mise et clôt la main', () => {
-    // A : 5+6 = 11, croupier 10+7 ; A double et tire un 10 → 21
-    let s = deal(rigged(['5', '10', '6', '7', '10']), { A: 2 })
+    // A : 5+6 = 11, croupier 10 ; A double et tire un 10 → 21 ; croupier tire 7 → 17
+    let s = deal(rigged(['5', '10', '6', '10', '7']), { A: 2 })
     expect(legalActions(s, 'A')).toContain('double')
     s = act(s, 'A', 'double')
     expect(s.phase).toBe('dealer')
@@ -54,8 +54,8 @@ describe('blackjack', () => {
   })
 
   it('split en deux mains', () => {
-    // A : 8,8 ; croupier 10,9 ; puis les mains splittées reçoivent 3 et 2
-    let s = deal(rigged(['8', '10', '8', '9', '3', '2']), { A: 1 })
+    // A : 8,8 ; croupier 10 ; les mains splittées reçoivent 3 et 2 ; croupier tire 9
+    let s = deal(rigged(['8', '10', '8', '3', '2', '9']), { A: 1 })
     expect(legalActions(s, 'A')).toContain('split')
     s = act(s, 'A', 'split')
     expect(s.seats[0].hands.map((h) => h.cards.length)).toEqual([2, 2])
@@ -72,14 +72,54 @@ describe('blackjack', () => {
     expect(s.results[0]).toMatchObject({ outcome: 'blackjack', win: 5 })
   })
 
-  it('blackjack du croupier : fin immédiate', () => {
-    const s = deal(rigged(['10', 'A', '9', 'K']), { A: 2 })
-    expect(s.phase).toBe('settled')
-    expect(s.results[0]).toMatchObject({ outcome: 'lose', drink: 2 })
+  it('As au croupier : le joueur joue quand même son tour (6,6 → split possible)', () => {
+    // Cas signalé : 6,6 contre un As. Les cartes du split sortent avant la 2e carte du croupier.
+    let s = deal(rigged(['6', 'A', '6', '5', '4', '9']), { A: 2 })
+    expect(s.dealer).toHaveLength(1)
+    expect(s.phase).toBe('playing')
+    expect(legalActions(s, 'A')).toEqual(['hit', 'stand', 'double', 'split'])
+    s = act(s, 'A', 'split')
+    expect(s.seats[0].hands).toHaveLength(2)
+    s = standAll(s)
+    // le croupier tire sa 2e carte seulement maintenant
+    expect(s.dealer).toHaveLength(1)
+    expect(dealerMustDraw(s)).toBe(true)
+    s = playDealer(s)
+    expect(s.dealer.map((x) => x.rank)).toEqual(['A', '9'])
+  })
+
+  it('blackjack du croupier tiré après les joueurs : il bat tout sauf un blackjack', () => {
+    // A : 10,9 (19) ; B : A,K (blackjack) ; croupier A puis K
+    let s = deal(rigged(['10', 'A', 'A', '9', 'K', 'K']), { A: 2, B: 1 })
+    expect(s.phase).toBe('playing')
+    s = act(s, 'A', 'stand')
+    expect(s.phase).toBe('dealer')
+    s = playDealer(s)
+    expect(s.dealer).toHaveLength(2)
+    expect(s.results.find((r) => r.pid === 'A')).toMatchObject({ outcome: 'lose', drink: 2 })
+    expect(s.results.find((r) => r.pid === 'B')).toMatchObject({ outcome: 'push', drink: 0, win: 0 })
+  })
+
+  it('tout le monde a sauté : le croupier retourne quand même sa 2e carte, puis s’arrête', () => {
+    let s = deal(rigged(['10', '5', '6', 'K', '2']), { A: 1 })
+    s = act(s, 'A', 'hit')
+    expect(s.phase).toBe('dealer')
+    s = playDealer(s)
+    expect(s.dealer).toHaveLength(2)
+    expect(s.results[0]).toMatchObject({ outcome: 'bust', drink: 1 })
+  })
+
+  it('le croupier tire jusqu’à 17 et reste sur 17 souple', () => {
+    // A : 10,8 ; croupier 6 puis A (17 souple) → reste
+    let s = deal(rigged(['10', '6', '8', 'A', '5']), { A: 1 })
+    s = act(s, 'A', 'stand')
+    s = playDealer(s)
+    expect(s.dealer.map((x) => x.rank)).toEqual(['6', 'A'])
+    expect(s.results[0]).toMatchObject({ outcome: 'win', win: 1 })
   })
 
   it('sauter = boire même si le croupier saute aussi', () => {
-    let s = deal(rigged(['10', '10', '6', '6', 'K', '10']), { A: 1 })
+    let s = deal(rigged(['10', '10', '6', 'K', '6', '10']), { A: 1 })
     s = act(s, 'A', 'hit')
     expect(s.phase).toBe('dealer')
     s = playDealer(s)
@@ -87,8 +127,8 @@ describe('blackjack', () => {
   })
 
   it('re-split jusqu’à 4 mains, pas plus', () => {
-    // A : 8,8 ; croupier 10,9 ; puis que des 8
-    let s = deal(rigged(['8', '10', '8', '9', '8', '8', '8', '8', '8', '8']), { A: 1 })
+    // A : 8,8 ; croupier 10 ; puis que des 8
+    let s = deal(rigged(['8', '10', '8', '8', '8', '8', '8', '8', '8']), { A: 1 })
     s = act(s, 'A', 'split')
     s = act(s, 'A', 'split')
     s = act(s, 'A', 'split')
@@ -97,15 +137,15 @@ describe('blackjack', () => {
   })
 
   it('tirer autant qu’on veut tant qu’on ne dépasse pas 21', () => {
-    // A : 2,2 ; croupier 10,9 ; puis que des 2 (sabot truqué)
-    let s = deal(rigged(['2', '10', '2', '9']), { A: 1 })
+    // A : 2,2 ; croupier 10 ; puis que des 2 (sabot truqué)
+    let s = deal(rigged(['2', '10', '2']), { A: 1 })
     for (let i = 0; i < 6; i++) s = act(s, 'A', 'hit')
     expect(s.seats[0].hands[0].cards).toHaveLength(8)
     expect(s.phase).toBe('playing')
   })
 
   it('doubler après un split, puis une seule carte', () => {
-    let s = deal(rigged(['5', '10', '5', '9', '6', '6', '10', '10']), { A: 1 })
+    let s = deal(rigged(['5', '10', '5', '6', '6', '10', '10']), { A: 1 })
     s = act(s, 'A', 'split')
     expect(legalActions(s, 'A')).toContain('double')
     s = act(s, 'A', 'double')

@@ -20,7 +20,7 @@ import type { PhoneButton, PhoneView } from '../../remote/protocol'
 import { usePhoneViews } from '../../remote/usePhoneViews'
 import { Celebration } from '../../ui/Celebration'
 import { BeerBet } from '../../ui/BeerBet'
-import { CARD_FLIP_MS, CARD_READY_MS, CardRow } from '../../ui/PlayingCard'
+import { CARD_READY_MS, CardRow } from '../../ui/PlayingCard'
 import { hostId, nameOf, useSeated } from '../players'
 import styles from './table.module.css'
 
@@ -71,8 +71,9 @@ export function BlackjackTv() {
     // Ne garde que les joueurs encore à table
     const seated = Object.fromEntries(Object.entries(bets).filter(([pid]) => players.some((p) => p.id === pid)))
     applied.current = false
-    const positions = Object.keys(seated).length + 1
-    hold((2 * positions - 1) * DEAL_GAP_MS + CARD_READY_MS + LOOK_MS)
+    // Donne européenne : 2 cartes par joueur + 1 seule au croupier (sa 2e vient après le dernier joueur).
+    const cards = 2 * Object.keys(seated).length + 1
+    hold((cards - 1) * DEAL_GAP_MS + CARD_READY_MS + LOOK_MS)
     setGame((g) => deal(g, seated))
   }
 
@@ -81,7 +82,7 @@ export function BlackjackTv() {
     const turnChanged = next.phase !== game.phase || next.turn !== game.turn
     let ms = drew ? CARD_READY_MS + LOOK_MS : 300
     if (turnChanged) ms += TURN_PAUSE_MS
-    if (next.phase !== 'playing') ms += CARD_FLIP_MS + LOOK_MS // la carte cachée du croupier se retourne
+    if (next.phase !== 'playing') ms += LOOK_MS // petite pause avant que le croupier tire sa 2e carte
     hold(ms)
     setGame(next)
   }
@@ -252,20 +253,18 @@ export function BlackjackTv() {
   })
 
   // --- Télé ---
-  const showHole = phase === 'dealer' || phase === 'settled'
   return (
     <div className={styles.layout}>
       <div className={`felt ${styles.table}`}>
         <div className={styles.dealer}>
-          <p className={styles.label}>Croupier {game.dealer.length > 0 && showHole && !busy ? `· ${phase === 'settled' ? handValue(game.dealer).total : totalLabel(game.dealer)}` : ''}</p>
+          <p className={styles.label}>Croupier {game.dealer.length > 0 && !busy ? `· ${phase === 'settled' ? handValue(game.dealer).total : totalLabel(game.dealer)}` : ''}</p>
           {game.dealer.length > 0 ? <CardRow
               cards={game.dealer}
-              hiddenFrom={showHole ? undefined : 1}
               size="lg"
               baseDelay={game.seats.length * DEAL_GAP_MS}
               stagger={(game.seats.length + 1) * DEAL_GAP_MS}
             /> : <div className={styles.cardSlot}>21</div>}
-          <p className={styles.rule}>Le croupier tire jusqu’à 17 · Blackjack = distribue 1,5×</p>
+          <p className={styles.rule}>2e carte du croupier après le dernier joueur · il tire jusqu’à 17 · Blackjack = distribue 1,5×</p>
         </div>
 
         <div className={styles.seats}>
@@ -349,7 +348,7 @@ export function BlackjackTv() {
         {phase === 'dealer' && <h2>Le croupier joue…</h2>}
         {phase === 'settled' && (
           <>
-            <h2>Résultats</h2>
+            <h2>{game.dealer.length === 2 && handValue(game.dealer).total === 21 ? 'Blackjack du croupier !' : 'Résultats'}</h2>
             <ul className={styles.results}>
               {game.seats.map((s) => {
                 const rs = game.results.filter((r) => r.pid === s.pid)

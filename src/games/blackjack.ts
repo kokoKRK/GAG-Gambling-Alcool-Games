@@ -1,7 +1,9 @@
 /**
  * Blackjack en gorgées (moteur pur, sans UI).
  *
- * Règles maison : sabot de 6 jeux, le croupier tire jusqu'à 17 (reste sur 17 souple),
+ * Règles maison : sabot de 6 jeux, donne européenne (le croupier ne reçoit qu'une carte
+ * visible ; sa 2e carte n'est tirée qu'après le tour du dernier joueur, comme sur les
+ * blackjacks de casino en ligne), le croupier tire jusqu'à 17 (reste sur 17 souple),
  * doubler sur 2 cartes, split jusqu'à 4 mains (As splittés : une carte chacun).
  * Perdre = boire sa mise ; gagner = distribuer sa mise ; blackjack = distribuer 1,5× (arrondi au-dessus).
  */
@@ -121,17 +123,12 @@ export function deal(prev: BjState, bets: Record<string, number>, random: Random
   state.dealer = []
   state.results = []
   if (state.seats.length === 0) return { ...state, phase: 'betting' }
-  // Donne à la française : une carte à chacun, puis au croupier, deux fois.
-  for (let round = 0; round < 2; round++) {
-    for (const seat of state.seats) seat.hands[0].cards.push(drawFrom(state, random))
-    state.dealer.push(drawFrom(state, random))
-  }
+  // Donne européenne : une carte à chacun, une au croupier, puis une 2e à chacun.
+  // Pas de carte cachée : le croupier tire sa 2e carte après le dernier joueur.
+  for (const seat of state.seats) seat.hands[0].cards.push(drawFrom(state, random))
+  state.dealer.push(drawFrom(state, random))
+  for (const seat of state.seats) seat.hands[0].cards.push(drawFrom(state, random))
   for (const seat of state.seats) closeIfDone(seat.hands[0])
-  // Blackjack du croupier : la manche s'arrête tout de suite.
-  if (handValue(state.dealer).total === 21) {
-    for (const seat of state.seats) for (const h of seat.hands) h.done = true
-    return settle({ ...state, phase: 'dealer', turn: -1 })
-  }
   state.phase = 'playing'
   state.turn = 0
   return advance(state)
@@ -237,6 +234,8 @@ export function standAll(prev: BjState): BjState {
 
 export function dealerMustDraw(state: BjState): boolean {
   if (state.phase !== 'dealer') return false
+  // La 2e carte du croupier sort toujours (elle peut faire un blackjack).
+  if (state.dealer.length < 2) return true
   const live = state.seats.some((s) => s.hands.some((h) => handValue(h.cards).total <= 21 && !isBlackjack(h)))
   return live && handValue(state.dealer).total < 17
 }
