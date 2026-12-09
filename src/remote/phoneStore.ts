@@ -7,8 +7,14 @@ import { deriveSharedKey, generateKeyPair, open, seal, type KeyPairJwk } from '.
 import { openLink, type Link, type LinkStatus } from './link'
 import { cleanName, type LinkMessage, type PhoneEnvelope, type PhoneInbox } from './protocol'
 
-/** Identité par onglet (sessionStorage) : survit au rechargement, et deux onglets = deux joueurs. */
+/**
+ * Identité du téléphone : une par appareil (localStorage), pour qu'un nouvel onglet
+ * ou un QR rescanné retrouve le même joueur au lieu d'en créer un second.
+ * En mode test (`?link=local`), une par onglet : plusieurs « téléphones » dans un seul navigateur.
+ */
 const STORAGE_KEY = 'gag-phone-v1'
+const idStore = (): Storage =>
+  new URLSearchParams(window.location.search).get('link') === 'local' ? sessionStorage : localStorage
 /** Le pseudo et le dernier code, eux, sont retenus d'une soirée à l'autre. */
 const PREFS_KEY = 'gag-phone-prefs-v1'
 
@@ -46,7 +52,7 @@ let retry: ReturnType<typeof setInterval> | null = null
 
 export function loadPhone(): Saved | null {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
+    const raw = idStore().getItem(STORAGE_KEY) ?? sessionStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const v = JSON.parse(raw) as Saved
     return v && typeof v.pid === 'string' && v.keys?.privateKey ? v : null
@@ -58,7 +64,7 @@ export function loadPhone(): Saved | null {
 function persist() {
   try {
     if (!saved) return
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
+    idStore().setItem(STORAGE_KEY, JSON.stringify(saved))
     localStorage.setItem(PREFS_KEY, JSON.stringify({ name: saved.name, code: saved.code }))
   } catch {
     /* ignore */

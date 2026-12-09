@@ -20,6 +20,7 @@ export function TvApp() {
   const ageOk = usePartyStore((s) => s.ageOk)
   const screen = usePartyStore((s) => s.screen)
   const start = useRemoteHost((s) => s.start)
+  const displaced = useRemoteHost((s) => s.displaced)
   useTvRemote(true)
 
   useEffect(() => {
@@ -31,6 +32,23 @@ export function TvApp() {
   }, [screen])
 
   if (!ageOk) return <Welcome />
+  // Un onglet plus récent a pris la télé : on ne fait plus rien tourner ici
+  if (displaced)
+    return (
+      <>
+        <Skyline />
+        <main className={styles.displaced}>
+          <div className="panel">
+            <p className="kicker">Télé en pause</p>
+            <h1>GAG est ouvert ailleurs</h1>
+            <p className="muted">La partie continue dans l’autre onglet ou l’autre fenêtre. Une seule télé à la fois, sinon les cartes se mélangent.</p>
+            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+              Reprendre la partie ici
+            </button>
+          </div>
+        </main>
+      </>
+    )
 
   return (
     <>

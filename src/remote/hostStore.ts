@@ -9,6 +9,8 @@ import { usePartyStore } from '../core/party'
 import { boardRows, requestTokens, stockOf, type SipEvent } from '../core/sips'
 import { deriveSharedKey, generateKeyPair, open, samePublicKey, seal, type KeyPairJwk } from './crypto'
 import { openLink, type Link, type LinkStatus } from './link'
+import { decideSeat } from './seating'
+import { claimTv } from './tvLock'
 import {
   type PhoneInbox,
   APPROVE_PREFIX,
@@ -49,6 +51,8 @@ interface HostState {
   phones: PhoneSeat[]
   /** Page servie en http (hors localhost) : chiffrement indisponible. */
   unsupported: boolean
+  /** Un autre onglet a pris la télé : celui-ci est en pause. */
+  displaced: boolean
   start: () => Promise<void>
   stop: () => void
   /** Nouveau code : déconnecte tous les téléphones. */
@@ -72,6 +76,7 @@ let pushQueued = false
 let unsubParty: (() => void) | null = null
 let tick: ReturnType<typeof setInterval> | null = null
 let starting: Promise<void> | null = null
+let releaseTv: (() => void) | null = null
 
 function load(): Saved | null {
   try {
@@ -227,6 +232,22 @@ async function onMessage(msg: LinkMessage) {
         send({ t: 'welcome', to: msg.pid, ok: false, reason: 'Choisis un pseudo.' })
         return
       }
+      // Un joueur par téléphone : pseudo déjà assis → refus, ou reprise de sa place
+      const phones = useRemoteHost.getState().phones
+      const decision = decideSeat(usePartyStore.getState().players, (id) => phones.some((ph) => ph.pid === id && ph.online), msg.pid, name)
+      if (decision.kind === 'refuse') {
+        send({ t: 'welcome', to: msg.pid, ok: false, reason: decision.reason })
+        return
+      }
+      if (decision.kind === 'takeover') {
+        const from = decision.from
+        delete saved.phones[from]
+        sharedKeys.delete(from)
+        lastSent.delete(from)
+        lastAction.delete(from)
+        usePartyStore.getState().replacePlayerId(from, msg.pid)
+        send({ t: 'welcome', to: from, ok: false, reason: 'Ta place a été reprise par un autre téléphone.' })
+      }
       const refused = seatPlayer(msg.pid, name)
       if (refused) {
         send({ t: 'welcome', to: msg.pid, ok: false, reason: refused })
@@ -353,9 +374,16 @@ export const useRemoteHost = create<HostState>()((set) => ({
   linkKind: null,
   phones: [],
   unsupported: false,
+  displaced: false,
 
   start: async () => {
     if (link || starting) return starting ?? undefined
+    // Une seule télé par navigateur : sinon deux parties tournent sur le même code
+    releaseTv ??= claimTv(() => {
+      releaseTv = null
+      teardown()
+      useRemoteHost.setState({ status: 'idle', displaced: true })
+    })
     starting = boot(false)
       .catch(() => {
         // Web Crypto exige HTTPS (ou localhost) : en http sur le réseau local, pas de manettes

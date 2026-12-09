@@ -60,6 +60,8 @@ interface PartyState {
   /** Assoit un joueur (téléphone). Renvoie une raison de refus, sinon null. */
   addPlayer: (id: string, name: string) => string | null
   removePlayer: (id: string) => void
+  /** Le même joueur revient avec un nouveau téléphone (ou un navigateur vidé) : il garde tout. */
+  replacePlayerId: (from: string, to: string) => void
   applyRound: (results: SipResult[]) => void
   give: (from: string, to: string) => boolean
   /** Demandes de rachat de jetons, en attente de validation par le chef (non sauvegardées). */
@@ -112,6 +114,17 @@ export const usePartyStore = create<PartyState>()(
         set({ players: [...players, player] })
         return null
       },
+
+      replacePlayerId: (from, to) =>
+        set((s) => {
+          if (from === to || !s.players.some((p) => p.id === from) || s.players.some((p) => p.id === to)) return {}
+          const swap = (id: string) => (id === from ? to : id)
+          return {
+            players: s.players.map((p) => (p.id === from ? { ...p, id: to } : p)),
+            events: s.events.map((e) => (e.kind === 'give' ? { ...e, pid: swap(e.pid), to: swap(e.to) } : { ...e, pid: swap(e.pid) })),
+            requests: s.requests.map((r) => ({ ...r, pid: swap(r.pid) })),
+          }
+        }),
 
       removePlayer: (id) =>
         set((s) => ({ players: s.players.filter((p) => p.id !== id), requests: s.requests.filter((r) => r.pid !== id) })),
