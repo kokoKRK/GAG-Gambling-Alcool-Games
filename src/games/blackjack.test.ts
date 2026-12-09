@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, Rank } from './cards'
-import { act, createBlackjack, deal, dealerDraw, dealerMustDraw, handValue, legalActions, settle, standAll, type BjState } from './blackjack'
+import { act, createBlackjack, deal, dealerDraw, dealerMustDraw, handValue, legalActions, settle, standAll, sumLine, winCombo, type BjState } from './blackjack'
 
 const c = (rank: Rank, suit: Card['suit'] = '♠'): Card => ({ rank, suit })
 
@@ -152,5 +152,22 @@ describe('blackjack', () => {
     expect(s.seats[0].hands[0]).toMatchObject({ doubled: true, done: true, bet: 2 })
     expect(s.seats[0].hands[0].cards).toHaveLength(3)
     expect(s.seats[0].active).toBe(1)
+  })
+})
+
+describe('annonces de victoire', () => {
+  const hand = (doubled = false) => ({ cards: [], bet: doubled ? 4 : 2, doubled, done: true, fromSplit: false })
+  const r = (h: number, outcome: 'win' | 'lose' | 'blackjack', win = 2) => ({ pid: 'a', hand: h, bet: 2, outcome, drink: outcome === 'lose' ? 2 : 0, win: outcome === 'lose' ? 0 : win })
+  it('gagné, doublé, split, combo', () => {
+    expect(winCombo({ pid: 'a', hands: [hand()], active: 0 }, [r(0, 'lose')])).toBeNull()
+    expect(winCombo({ pid: 'a', hands: [hand()], active: 0 }, [r(0, 'win')])?.title).toBe('GAGNÉ !')
+    expect(winCombo({ pid: 'a', hands: [hand(true)], active: 0 }, [r(0, 'win', 4)])).toMatchObject({ title: 'DOUBLE GAGNANT !', win: 4 })
+    expect(winCombo({ pid: 'a', hands: [hand(), hand()], active: 0 }, [r(0, 'win'), r(1, 'win')])?.title).toBe('SPLIT GAGNANT ×2 !')
+    expect(winCombo({ pid: 'a', hands: [hand(), hand()], active: 0 }, [r(0, 'win'), r(1, 'lose')])?.title).toBe('1/2 MAINS GAGNÉES !')
+    expect(winCombo({ pid: 'a', hands: [hand(), hand(true)], active: 0 }, [r(0, 'lose'), r(1, 'win', 4)])?.title).toBe('COMBO SPLIT + DOUBLE !')
+    expect(winCombo({ pid: 'a', hands: [hand()], active: 0 }, [r(0, 'blackjack', 3)])?.title).toBe('BLACKJACK !')
+  })
+  it('calcul en direct', () => {
+    expect(sumLine([{ rank: '4', suit: '♠' }, { rank: 'Q', suit: '♥' }, { rank: 'A', suit: '♦' }] as never)).toBe('4 + 10 + A')
   })
 })

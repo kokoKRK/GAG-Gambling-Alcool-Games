@@ -13,6 +13,8 @@ import {
   OUTCOME_LABEL,
   settle,
   standAll,
+  sumLine,
+  winCombo,
   type BjAction,
   type BjHand,
   type BjState,
@@ -49,7 +51,8 @@ export function BlackjackTv() {
   const [game, setGame] = useState<BjState>(() => createBlackjack())
   const [choices, setChoices] = useState<Record<string, Choice>>({})
   const applied = useRef(false)
-  const [celebration, setCelebration] = useState<{ key: number; subtitle: string } | null>(null)
+  // Panneaux néon : double, split (éclair) et victoires (BLACKJACK !, GAGNÉ !, combos…)
+  const [flash, setFlash] = useState<{ key: number; title: string; subtitle?: string; short?: boolean; perPid: Record<string, string> } | null>(null)
   const host = hostId(players)
   // Pendant une animation, la table attend : pas d'action. Seul le total de la main
   // qui reçoit une carte est masqué (« all » pendant la donne, un joueur, ou le croupier) :
@@ -57,15 +60,25 @@ export function BlackjackTv() {
   const [anim, setAnim] = useState<string | null>(null)
   const busy = anim !== null
   const busyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  function hold(ms: number, target: string) {
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** Bloque la table `ms` ; le total de `target` réapparaît dès `revealAt` (carte retournée). */
+  function hold(ms: number, target: string, revealAt?: number) {
     clearTimeout(busyTimer.current)
+    clearTimeout(revealTimer.current)
     if (ms <= 0) return setAnim(null)
     setAnim(target)
     busyTimer.current = setTimeout(() => setAnim(null), ms)
+    if (revealAt !== undefined && revealAt < ms) revealTimer.current = setTimeout(() => setAnim('pause'), revealAt)
   }
   const hidden = (pid: string) => anim === 'all' || anim === pid
   const dealerHidden = anim === 'all' || anim === 'dealer'
-  useEffect(() => () => clearTimeout(busyTimer.current), [])
+  useEffect(
+    () => () => {
+      clearTimeout(busyTimer.current)
+      clearTimeout(revealTimer.current)
+    },
+    [],
+  )
 
   const online = players.filter((p) => p.online)
   const bets = Object.fromEntries(Object.entries(choices).filter(([, c]) => typeof c === 'number')) as Record<string, number>
@@ -90,7 +103,7 @@ export function BlackjackTv() {
     if (turnChanged) ms += TURN_PAUSE_MS
     if (next.phase !== 'playing') ms += LOOK_MS // petite pause avant que le croupier tire sa 2e carte
     // Seule la main qui vient de recevoir une carte reste masquée le temps de la retourner
-    hold(ms, drew ? (game.seats[game.turn]?.pid ?? 'all') : 'pause')
+    hold(ms, drew ? (game.seats[game.turn]?.pid ?? 'all') : 'pause', drew ? CARD_READY_MS : undefined)
     setGame(next)
   }
 
@@ -111,7 +124,8 @@ export function BlackjackTv() {
   useEffect(() => {
     if (game.phase !== 'dealer' || busy) return
     if (dealerMustDraw(game)) {
-      hold(CARD_READY_MS + LOOK_MS, 'dealer')
+      // Le total du croupier se met à jour dès que chaque carte est retournée
+      hold(CARD_READY_MS + LOOK_MS, 'dealer', CARD_READY_MS)
       setGame(dealerDraw(game))
     } else setGame(settle(game))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,18 +143,23 @@ export function BlackjackTv() {
       byPlayer.set(r.pid, o)
     }
     applyRound([...byPlayer].map(([pid, o]) => ({ pid, ...o, reason: 'Blackjack' })))
-    const naturals = game.results.filter((r) => r.outcome === 'blackjack')
-    if (naturals.length > 0) {
-      const subtitle = naturals.map((r) => `${nameOf(players, r.pid)} distribue ${sipLabel(r.win)}`).join(' · ')
-      setCelebration({ key: Date.now(), subtitle })
+    // Victoires : « GAGNÉ ! », « DOUBLE GAGNANT ! », « SPLIT GAGNANT ×2 ! », « BLACKJACK ! »…
+    const combos = game.seats.flatMap((seat) => {
+      const c = winCombo(seat, game.results)
+      return c ? [{ pid: seat.pid, ...c }] : []
+    })
+    if (combos.length > 0) {
+      const top = [...combos].sort((a, b) => b.rank - a.rank)[0]
+      const subtitle = combos.map((c) => `${nameOf(players, c.pid)} distribue ${sipLabel(c.win)}`).join(' · ')
+      setFlash({ key: Date.now(), title: top.title, subtitle, perPid: Object.fromEntries(combos.map((c) => [c.pid, c.title])) })
     }
   }, [game, busy, applyRound, players])
 
   useEffect(() => {
-    if (!celebration) return
-    const t = setTimeout(() => setCelebration(null), 3500)
+    if (!flash) return
+    const t = setTimeout(() => setFlash(null), flash.short ? 2000 : 3500)
     return () => clearTimeout(t)
-  }, [celebration])
+  }, [flash])
 
   // Phase affichée : tant que les cartes bougent, on n'annonce pas encore le résultat.
   const phase = busy && game.phase === 'settled' ? 'dealer' : game.phase
@@ -220,6 +239,7 @@ export function BlackjackTv() {
           ...extra,
         ],
         yourTurn: mine && !busy,
+        celebrate: flash?.short ? flash.perPid[p.id] : undefined,
       }
       continue
     }
@@ -232,7 +252,7 @@ export function BlackjackTv() {
       cards: hand.cards,
       info: [dealerHidden ? 'Croupier : …' : `Croupier : ${totalLabel(game.dealer)}`, ...others],
       buttons: isHost && phase === 'settled' ? [{ id: 'next', label: '👑 Manche suivante', tone: 'primary' }, ...extra] : extra,
-      celebrate: phase === 'settled' && results.some((r) => r.outcome === 'blackjack') ? 'BLACKJACK !' : undefined,
+      celebrate: phase === 'settled' || flash?.short ? flash?.perPid[p.id] : undefined,
     }
   }
 
@@ -254,7 +274,23 @@ export function BlackjackTv() {
     }
     if (game.phase === 'playing' && !busy && allowedActions(pid).includes(action as BjAction)) {
       const next = act(game, pid, action as BjAction)
-      if (next !== game) play(next, action !== 'stand')
+      if (next === game) return
+      if (action === 'double' || action === 'split') {
+        const name = nameOf(players, pid)
+        const seat = next.seats.find((x) => x.pid === pid)
+        const bet = seat?.hands.reduce((sum, h) => sum + h.bet, 0) ?? 0
+        setFlash({
+          key: Date.now(),
+          title: action === 'double' ? 'DOUBLE !' : 'SPLIT !',
+          subtitle:
+            action === 'double'
+              ? `${name} double : une seule carte, ${sipLabel(bet)} en jeu`
+              : `${name} sépare : ${seat?.hands.length ?? 2} mains, ${sipLabel(bet)} en jeu`,
+          short: true,
+          perPid: { [pid]: action === 'double' ? 'DOUBLE !' : 'SPLIT !' },
+        })
+      }
+      play(next, action !== 'stand')
       return
     }
   })
@@ -264,7 +300,29 @@ export function BlackjackTv() {
     <div className={styles.layout}>
       <div className={`felt ${styles.table}`}>
         <div className={styles.dealer}>
-          <p className={styles.label}>Croupier {game.dealer.length > 0 && !dealerHidden ? `· ${phase === 'settled' ? handValue(game.dealer).total : totalLabel(game.dealer)}` : ''}</p>
+          <p className={styles.label}>
+            Croupier
+            {game.dealer.length > 0 && (
+              <>
+                {' · '}
+                {dealerHidden ? (
+                  '…'
+                ) : (
+                  <b
+                    key={`${game.dealer.length}-${handValue(game.dealer).total}`}
+                    className={`${styles.dealerTotal} ${handValue(game.dealer).total > 21 ? styles.dealerBust : ''}`}
+                  >
+                    {phase === 'settled' || phase === 'dealer' ? handValue(game.dealer).total : totalLabel(game.dealer)}
+                    {handValue(game.dealer).total > 21 ? ' SAUTÉ' : ''}
+                  </b>
+                )}
+              </>
+            )}
+          </p>
+          {/* Calcul en direct, carte par carte (place réservée pour que les cartes ne sautent pas) */}
+          {game.dealer.length > 0 && (
+            <p className={styles.dealerSum}>{game.dealer.length > 1 && !dealerHidden ? `${sumLine(game.dealer)} = ${handValue(game.dealer).total}` : '\u00a0'}</p>
+          )}
           {game.dealer.length > 0 ? <CardRow
               cards={game.dealer}
               size="lg"
@@ -324,7 +382,10 @@ export function BlackjackTv() {
                             <span className={styles.total}>{hidden(seat.pid) ? '…' : phase === 'settled' ? handValue(h.cards).total : totalLabel(h.cards)}</span>
                             <BeerBet n={h.bet} size="sm" color={p?.color} />
                             {results[i] && (
-                              <strong className={`${styles.outcome} ${styles[`out_${results[i].outcome}`]}`}>{OUTCOME_LABEL[results[i].outcome]}</strong>
+                              <strong className={`${styles.outcome} ${styles[`out_${results[i].outcome}`]}`}>
+                                {OUTCOME_LABEL[results[i].outcome]}
+                                {results[i].outcome === 'win' && h.doubled ? ' ×2' : ''}
+                              </strong>
                             )}
                           </div>
                         </div>
@@ -374,7 +435,7 @@ export function BlackjackTv() {
           </>
         )}
       </aside>
-      {celebration && <Celebration key={celebration.key} title="BLACKJACK !" subtitle={celebration.subtitle} />}
+      {flash && <Celebration key={flash.key} title={flash.title} subtitle={flash.subtitle} short={flash.short} />}
     </div>
   )
 }

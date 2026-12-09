@@ -480,3 +480,40 @@
   color: var(--sepia);
   letter-spacing: 0;
 }
+
+.dealerSum {
+  margin-top: -0.3rem;
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  color: var(--sepia-dim);
+}
+.dealerTotal {
+  display: inline-block;
+  color: var(--cream, #fff4ec);
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-size: 1.6em;
+  letter-spacing: 0;
+  vertical-align: -0.1em;
+  animation: total-bump 600ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.dealerBust {
+  color: var(--danger);
+}
+@keyframes total-bump {
+  0% {
+    transform: scale(1.8);
+    filter: brightness(1.8);
+  }
+  100% {
+    transform: none;
+  }
+}
+.combo {
+  display: block;
+  font-size: 0.75em;
+  color: var(--amber-soft);
+  letter-spacing: 0.1em;
+}

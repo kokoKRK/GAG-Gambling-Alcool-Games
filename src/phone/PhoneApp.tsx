@@ -155,7 +155,7 @@ function Controller() {
       )}
 
       {view.yourTurn && <div key={view.title} className={styles.turnFlash} aria-hidden />}
-      {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} />}
+      {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} short={/^(DOUBLE|SPLIT) !$/.test(view.celebrate)} />}
       <ReceivedPopup />
       {showBuy && (
         <RebuyPanel

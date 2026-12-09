@@ -279,3 +279,32 @@ export const OUTCOME_LABEL: Record<BjOutcome, string> = {
   lose: 'Perdu',
   bust: 'Sauté',
 }
+
+/** Annonce de victoire d'un joueur (combos : double, split…). `rank` : la plus forte passe en titre sur la télé. */
+export interface WinCombo {
+  title: string
+  rank: number
+  /** Gorgées à distribuer au total. */
+  win: number
+}
+
+export function winCombo(seat: BjSeat, results: BjResult[]): WinCombo | null {
+  const mine = results.filter((r) => r.pid === seat.pid)
+  const wins = mine.filter((r) => r.outcome === 'win' || r.outcome === 'blackjack')
+  if (wins.length === 0) return null
+  const win = wins.reduce((s, r) => s + r.win, 0)
+  const n = seat.hands.length
+  const split = n > 1
+  const doubledWin = wins.some((r) => seat.hands[r.hand]?.doubled)
+  if (wins.some((r) => r.outcome === 'blackjack')) return { title: 'BLACKJACK !', rank: 5, win }
+  if (split && doubledWin) return { title: 'COMBO SPLIT + DOUBLE !', rank: 4, win }
+  if (split && wins.length === n) return { title: `SPLIT GAGNANT ×${n} !`, rank: 3, win }
+  if (doubledWin) return { title: 'DOUBLE GAGNANT !', rank: 3, win }
+  if (split) return { title: `${wins.length}/${n} MAINS GAGNÉES !`, rank: 2, win }
+  return { title: 'GAGNÉ !', rank: 1, win }
+}
+
+/** Détail du calcul d'une main, carte par carte : « 4 + 10 + 7 ». */
+export function sumLine(cards: Card[]): string {
+  return cards.map((c) => (c.rank === 'A' ? 'A' : ['K', 'Q', 'J'].includes(c.rank) ? '10' : c.rank)).join(' + ')
+}

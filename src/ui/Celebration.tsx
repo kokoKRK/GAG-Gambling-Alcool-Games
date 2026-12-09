@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 import styles from './Celebration.module.css'
 
-/** Grand panneau néon : « BLACKJACK ! ». Le parent le retire au bout de quelques secondes. */
-export function Celebration({ title, subtitle }: { title: string; subtitle?: string }) {
+/** Grand panneau néon : « BLACKJACK ! ». `short` : version éclair (double, split). Le parent le retire ensuite. */
+export function Celebration({ title, subtitle, short }: { title: string; subtitle?: string; short?: boolean }) {
   return (
-    <div className={styles.overlay} role="status" aria-live="assertive">
+    <div className={`${styles.overlay} ${short ? styles.short : ''}`} role="status" aria-live="assertive">
       <div className={styles.rays} />
       {Array.from({ length: 18 }, (_, i) => (
         <span
