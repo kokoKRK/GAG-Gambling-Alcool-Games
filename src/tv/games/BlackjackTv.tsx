@@ -37,6 +37,10 @@ const TURN_PAUSE_MS = 1300
 
 const ACTION_LABEL: Record<BjAction, string> = { hit: 'Tirer', stand: 'Rester', double: 'Doubler', split: 'Séparer' }
 
+const cardCount = (g: BjState) => g.seats.reduce((n, s) => n + s.hands.reduce((m, h) => m + h.cards.length, 0), 0)
+/** Mains à 21 (2 cartes ou plus). */
+const count21 = (hands: BjHand[]) => hands.filter((h) => h.cards.length >= 2 && handValue(h.cards).total === 21).length
+
 function totalLabel(cards: BjHand['cards']): string {
   const { total, soft } = handValue(cards)
   return soft && total < 21 ? `${total - 10}/${total}` : String(total)
@@ -70,6 +74,8 @@ export function BlackjackTv() {
     busyTimer.current = setTimeout(() => setAnim(null), ms)
     if (revealAt !== undefined && revealAt < ms) revealTimer.current = setTimeout(() => setAnim('pause'), revealAt)
   }
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(flashTimer.current), [])
   const hidden = (pid: string) => anim === 'all' || anim === pid
   const dealerHidden = anim === 'all' || anim === 'dealer'
   useEffect(
@@ -97,7 +103,29 @@ export function BlackjackTv() {
   }
 
   /** Joue une action et laisse le temps de voir la carte, puis marque une pause si le tour change. */
-  function play(next: BjState, drew: boolean) {
+  function play(next: BjState, _drew?: boolean) {
+    // Une carte est sortie ? (tirer, doubler, split, ou 2e carte d'une main splittée qui commence)
+    const drew = cardCount(next) > cardCount(game)
+    // Une main vient d'atteindre 21 : petit panneau, une fois la carte retournée
+    const seat = game.seats[game.turn]
+    const after = next.seats.find((x) => x.pid === seat?.pid)
+    if (seat && after && count21(after.hands) > count21(seat.hands)) {
+      const pid = seat.pid
+      const i = after.hands.findIndex((h, k) => handValue(h.cards).total === 21 && handValue(seat.hands[k]?.cards ?? []).total !== 21)
+      const title = after.hands.length > seat.hands.length ? 'SPLIT ! 21 !' : '21 !'
+      clearTimeout(flashTimer.current)
+      flashTimer.current = setTimeout(
+        () =>
+          setFlash({
+            key: Date.now(),
+            title,
+            subtitle: `${nameOf(players, pid)} fait 21${after.hands.length > 1 ? ` sur sa main ${i + 1}` : ''}`,
+            short: true,
+            perPid: { [pid]: title },
+          }),
+        CARD_READY_MS,
+      )
+    }
     const turnChanged = next.phase !== game.phase || next.turn !== game.turn
     let ms = drew ? CARD_READY_MS + LOOK_MS : 300
     if (turnChanged) ms += TURN_PAUSE_MS
@@ -225,12 +253,24 @@ export function BlackjackTv() {
     const handLine = (h: BjHand, i: number) =>
       `${seat.hands.length > 1 ? `Main ${i + 1}` : 'Ta main'} : ${hidden(p.id) ? '…' : totalLabel(h.cards)} · 🍺 ${sipLabel(h.bet)} misée${h.bet > 1 ? 's' : ''}${h.doubled ? ' (doublée)' : ''}`
     const others = seat.hands.map(handLine)
+    // Split : toutes les mains sur le téléphone, celle en cours mise en avant
+    const myResults = game.results.filter((r) => r.pid === p.id)
+    const splitHands =
+      seat.hands.length > 1
+        ? seat.hands.map((h, i) => ({
+            label: `Main ${i + 1} · ${hidden(p.id) ? '…' : totalLabel(h.cards)} · 🍺 ${h.bet}${h.doubled ? ' (doublée)' : ''}`,
+            cards: h.cards,
+            active: phase === 'playing' && turnSeat?.pid === p.id && seat.active === i,
+            note: phase === 'settled' && myResults[i] ? OUTCOME_LABEL[myResults[i].outcome] : undefined,
+          }))
+        : undefined
     if (phase === 'playing') {
       const mine = turnSeat?.pid === p.id
       views[p.id] = {
         title: mine ? (busy ? 'Regarde ta carte…' : 'À toi de jouer !') : `${nameOf(players, turnSeat?.pid ?? '')} joue…`,
         status: hidden(p.id) ? `Mise ${sipLabel(hand.bet)} · carte en route…` : `Total ${totalLabel(hand.cards)} · mise ${sipLabel(hand.bet)}`,
         cards: hand.cards,
+        hands: splitHands,
         info: [`Croupier : ${game.dealer[0].rank}${game.dealer[0].suit}`, ...others],
         buttons: [
           ...(mine && !busy
@@ -250,6 +290,7 @@ export function BlackjackTv() {
       title: phase === 'dealer' ? 'Le croupier joue…' : drink > win ? `Tu bois ${sipLabel(drink)}` : win > 0 ? `Tu distribues ${sipLabel(win)} !` : 'Égalité',
       status: phase === 'dealer' ? (hidden(p.id) ? 'Les cartes tombent…' : seat.hands.length > 1 ? 'Tes mains sont jouées.' : `Ton total : ${totalLabel(hand.cards)}`) : results.map((r) => OUTCOME_LABEL[r.outcome]).join(' · '),
       cards: hand.cards,
+      hands: splitHands,
       info: [dealerHidden ? 'Croupier : …' : `Croupier : ${totalLabel(game.dealer)}`, ...others],
       buttons: isHost && phase === 'settled' ? [{ id: 'next', label: '👑 Manche suivante', tone: 'primary' }, ...extra] : extra,
       celebrate: phase === 'settled' || flash?.short ? flash?.perPid[p.id] : undefined,
@@ -260,7 +301,7 @@ export function BlackjackTv() {
     if (pid === host) {
       if (action === 'lobby' && (game.phase === 'betting' || game.phase === 'settled')) return go('lobby')
       if (action === 'deal' && game.phase === 'betting') return start()
-      if (action === 'skip' && game.phase === 'playing' && !busy) return play(standAll(game), false)
+      if (action === 'skip' && game.phase === 'playing' && !busy) return play(standAll(game))
       if (action === 'next' && game.phase === 'settled' && !busy) return nextRound()
     }
     if (game.phase === 'betting') {
@@ -290,7 +331,7 @@ export function BlackjackTv() {
           perPid: { [pid]: action === 'double' ? 'DOUBLE !' : 'SPLIT !' },
         })
       }
-      play(next, action !== 'stand')
+      play(next)
       return
     }
   })

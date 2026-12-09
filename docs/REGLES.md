@@ -15,7 +15,7 @@
 
 - Sabot de 6 jeux, **donne européenne** : le croupier ne reçoit qu’une carte au départ. Sa 2e carte n’est tirée qu’**après le tour du dernier joueur** (comme sur les blackjacks de casino en ligne) : tu joues toujours ta main, même face à un As ou un 10.
 - Le croupier tire jusqu’à 17 (reste sur 17 souple). S’il fait blackjack avec ses deux premières cartes, il bat toutes les mains sauf un blackjack (égalité), mises doublées et splittées comprises.
-- Tirer autant de fois que tu veux (tant que tu ne dépasses pas 21), rester, doubler sur 2 cartes (aussi après un split : tu reçois une seule carte et ta main s’arrête), séparer deux cartes de même valeur, re-séparer jusqu’à 4 mains au total (As séparés : une carte chacun).
+- Tirer autant de fois que tu veux (tant que tu ne dépasses pas 21), rester, doubler sur 2 cartes (aussi après un split : tu reçois une seule carte et ta main s’arrête), séparer deux cartes de même valeur, re-séparer jusqu’à 4 mains au total (As séparés : une carte chacun). Après un split, les mains se jouent **une par une** : chaque main reçoit sa 2e carte quand vient son tour. Un 21 en deux cartes après un split n’est pas un blackjack (il paie comme un gain normal) mais il a son annonce « 21 ! ». Chaque mise supplémentaire (double, split) doit être couverte par tes jetons.
 - Gagné : distribue ta mise. La télé annonce « GAGNÉ ! », « DOUBLE GAGNANT ! », « SPLIT GAGNANT ×2 ! » ou « COMBO SPLIT + DOUBLE ! », et « DOUBLE ! » / « SPLIT ! » au moment où tu doubles ou sépares. Le total du croupier se calcule en direct, carte par carte. **Blackjack** : distribue 1,5× (arrondi au-dessus). Égalité : rien. Perdu ou sauté : bois ta mise (doublée si tu as doublé).
 
 ## Roulette

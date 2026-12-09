@@ -29,6 +29,8 @@ export interface PhoneView {
   /** Cartes visibles uniquement sur ce téléphone (ou sa propre main). */
   cards?: PhoneCard[]
   cardsLabel?: string
+  /** Plusieurs mains (split) : toutes affichées, celle en cours mise en avant. */
+  hands?: PhoneHand[]
   /** Petites lignes d'info (board, pot, résultat…). */
   info?: string[]
   buttons: PhoneButton[]
@@ -38,6 +40,14 @@ export interface PhoneView {
   yourTurn?: boolean
   /** Moment fort (ex. « BLACKJACK ! ») : grand panneau + vibration. */
   celebrate?: string
+}
+
+export interface PhoneHand {
+  label: string
+  cards: PhoneCard[]
+  active?: boolean
+  /** Ex. « Gagné », « Perdu ». */
+  note?: string
 }
 
 export interface PhoneMate {

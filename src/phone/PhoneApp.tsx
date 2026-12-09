@@ -155,7 +155,7 @@ function Controller() {
       )}
 
       {view.yourTurn && <div key={view.title} className={styles.turnFlash} aria-hidden />}
-      {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} short={/^(DOUBLE|SPLIT) !$/.test(view.celebrate)} />}
+      {view.celebrate && <Celebration key={view.celebrate} title={view.celebrate} short={/^(DOUBLE|SPLIT|21)/.test(view.celebrate)} />}
       <ReceivedPopup />
       {showBuy && (
         <RebuyPanel
@@ -179,7 +179,23 @@ function Controller() {
       <h1 className={styles.viewTitle}>{view.title}</h1>
       {view.status && <p className={styles.status}>{view.status}</p>}
 
-      {view.cards && view.cards.length > 0 && (
+      {view.hands && view.hands.length > 0 && (
+        <div className={styles.hands}>
+          {view.hands.map((h, i) => (
+            <div key={i} className={`${styles.splitHand} ${h.active ? styles.splitActive : ''}`}>
+              <p className={styles.cardsLabel}>
+                {h.label}
+                {h.note && <strong className={styles.handNote}> · {h.note}</strong>}
+              </p>
+              <div className="felt cut" style={{ border: 0, padding: '0.6rem', width: '100%', display: 'grid', justifyItems: 'center' }}>
+                <CardRow cards={h.cards} size={h.active ? 'md' : 'sm'} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!view.hands?.length && view.cards && view.cards.length > 0 && (
         <div className={styles.hand}>
           {view.cardsLabel && <p className={styles.cardsLabel}>{view.cardsLabel}</p>}
           <div className="felt cut" style={{ border: 0, padding: '1rem 0.8rem', width: '100%', display: 'grid', justifyItems: 'center' }}>

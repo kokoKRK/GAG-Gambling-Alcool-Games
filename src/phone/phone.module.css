@@ -564,3 +564,32 @@
   font-size: 0.95rem;
   padding: 0.2rem;
 }
+
+.hands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.splitHand {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border-radius: 0.9rem;
+}
+.splitActive {
+  grid-column: 1 / -1;
+  opacity: 1;
+  box-shadow: inset 0 0 0 2px var(--amber-soft);
+  background: rgba(255, 143, 177, 0.1);
+}
+.handNote {
+  color: var(--amber-soft);
+}
+.splitHand {
+  background: rgba(36, 20, 58, 0.55);
+}
+.splitHand .cardsLabel {
+  color: var(--cream, #fff4ec);
+  font-weight: 600;
+  font-size: 0.82rem;
+}

@@ -58,8 +58,13 @@ describe('blackjack', () => {
     let s = deal(rigged(['8', '10', '8', '3', '2', '9']), { A: 1 })
     expect(legalActions(s, 'A')).toContain('split')
     s = act(s, 'A', 'split')
+    // Une main à la fois : la 2e main attend son tour pour recevoir sa carte
+    expect(s.seats[0].hands.map((h) => h.cards.length)).toEqual([2, 1])
+    expect(s.seats[0].active).toBe(0)
+    s = act(s, 'A', 'stand')
     expect(s.seats[0].hands.map((h) => h.cards.length)).toEqual([2, 2])
-    s = standAll(s)
+    expect(s.seats[0].active).toBe(1)
+    s = act(s, 'A', 'stand')
     s = playDealer(s)
     expect(s.results).toHaveLength(2)
     expect(s.results.every((r) => r.drink === 1)).toBe(true)
@@ -169,5 +174,33 @@ describe('annonces de victoire', () => {
   })
   it('calcul en direct', () => {
     expect(sumLine([{ rank: '4', suit: '♠' }, { rank: 'Q', suit: '♥' }, { rank: 'A', suit: '♦' }] as never)).toBe('4 + 10 + A')
+  })
+})
+
+describe('split : une main à la fois, resplit jusqu’à 4 mains', () => {
+  it('10,10 → split → la 1re main fait 21 (pas un blackjack), la 2e se joue ensuite', () => {
+    // A : 10,10 ; croupier 9 ; 1re main reçoit A (21), puis 10 → resplit possible sur la 2e
+    let s = deal(rigged(['10', '9', 'K', 'A', '10', '10', '5', '7', '8', '9']), { A: 1 })
+    s = act(s, 'A', 'split')
+    // 1re main : 10 + A = 21, close d'office ; on passe à la 2e qui reçoit sa carte maintenant
+    expect(s.seats[0].hands[0].cards.map((c) => c.rank)).toEqual(['10', 'A'])
+    expect(s.seats[0].hands[0].done).toBe(true)
+    expect(s.phase).toBe('playing')
+    expect(s.seats[0].active).toBe(1)
+    expect(s.seats[0].hands[1].cards.map((c) => c.rank)).toEqual(['K', '10'])
+    // K,10 : même valeur → on peut re-splitter
+    expect(legalActions(s, 'A')).toContain('split')
+    s = act(s, 'A', 'split')
+    expect(s.seats[0].hands).toHaveLength(3)
+    expect(s.seats[0].hands[1].cards.map((c) => c.rank)).toEqual(['K', '10'])
+    expect(legalActions(s, 'A')).toContain('split')
+    s = act(s, 'A', 'split')
+    expect(s.seats[0].hands).toHaveLength(4)
+    // 4 mains : plus de split possible
+    expect(legalActions(s, 'A')).not.toContain('split')
+    while (s.phase === 'playing') s = act(s, 'A', 'stand')
+    s = playDealer(s)
+    // la main à 21 après split est un « Gagné », pas un blackjack
+    expect(s.results[0].outcome).not.toBe('blackjack')
   })
 })

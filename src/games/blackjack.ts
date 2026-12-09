@@ -131,15 +131,27 @@ export function deal(prev: BjState, bets: Record<string, number>, random: Random
   for (const seat of state.seats) closeIfDone(seat.hands[0])
   state.phase = 'playing'
   state.turn = 0
-  return advance(state)
+  return advance(state, random)
 }
 
-/** Avance jusqu'à la prochaine main à jouer, sinon passe au croupier. */
-function advance(state: BjState): BjState {
+/**
+ * Avance jusqu'à la prochaine main à jouer, sinon passe au croupier.
+ * Après un split, chaque main reçoit sa 2e carte seulement quand vient son tour
+ * (on joue les mains une par une, comme au casino).
+ */
+function advance(state: BjState, random: RandomFn = Math.random): BjState {
   for (let s = Math.max(0, state.turn); s < state.seats.length; s++) {
     const seat = state.seats[s]
-    const h = seat.hands.findIndex((x) => !x.done)
-    if (h !== -1) {
+    for (let h = 0; h < seat.hands.length; h++) {
+      const hand = seat.hands[h]
+      if (hand.done) continue
+      if (hand.cards.length === 1) {
+        hand.cards.push(drawFrom(state, random))
+        // As splittés : une seule carte chacun
+        if (hand.fromSplit && hand.cards[0].rank === 'A') hand.done = true
+        else closeIfDone(hand)
+        if (hand.done) continue
+      }
       seat.active = h
       state.turn = s
       state.phase = 'playing'
@@ -207,29 +219,28 @@ export function act(prev: BjState, pid: string, action: BjAction, random: Random
       hand.done = true
       break
     case 'split': {
-      const aces = hand.cards[0].rank === 'A'
+      // La main jouée reçoit sa 2e carte tout de suite (via advance) ; l'autre attend son tour
       const second: BjHand = { cards: [hand.cards[1]], bet: hand.bet, doubled: false, done: false, fromSplit: true }
       hand.cards = [hand.cards[0]]
       hand.fromSplit = true
       seat.hands.splice(seat.active + 1, 0, second)
-      for (const h of [hand, second]) {
-        h.cards.push(drawFrom(state, random))
-        if (aces) h.done = true
-        else closeIfDone(h)
-      }
       break
     }
   }
-  return advance(state)
+  return advance(state, random)
 }
 
 /** Le joueur absent ou trop lent : on reste sur toutes ses mains. */
-export function standAll(prev: BjState): BjState {
+export function standAll(prev: BjState, random: RandomFn = Math.random): BjState {
   const seat = currentSeat(prev)
   if (!seat) return prev
   const state = clone(prev)
-  for (const h of state.seats[state.turn].hands) h.done = true
-  return advance(state)
+  for (const h of state.seats[state.turn].hands) {
+    // Une main splittée pas encore servie reçoit quand même sa 2e carte
+    if (h.cards.length === 1) h.cards.push(drawFrom(state, random))
+    h.done = true
+  }
+  return advance(state, random)
 }
 
 export function dealerMustDraw(state: BjState): boolean {
