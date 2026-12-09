@@ -1,23 +1,21 @@
 # Roadmap GAG
 
-## Fait (MVP+)
+## v2 (refonte)
 
-- Age gate 18+ + LEGAL
-- Lobby 2–8 joueurs, jetons, gorgées, classement, historique
-- Blackjack / Roulette / Poker
-- Sons, règles in-app, défis surprise
-- GitHub Pages + CI
+- [x] TV = table, téléphones = manettes (QR, sans compte, chiffré)
+- [x] Une seule monnaie : la gorgée (perdre = boire, gagner = distribuer)
+- [x] Blackjack, Roulette, Poker
+- [x] Bilan de soirée
 
-## Prochaine vague
+## Idées suivantes
 
-- [ ] Rooms réseau (WebRTC / party code)
-- [ ] Avatars / thèmes de table
-- [ ] Stats de soirée exportables (JSON / texte)
-- [ ] Plus de règles maison configurables
-- [ ] Accessibilité clavier poussée sur les tables
+- [ ] Plus de jeux (courses de chevaux, dés, machine à sous « cul sec »)
+- [ ] Sons et musique d’ambiance sur la TV
+- [ ] Règles maison configurables (plafonds, pauses eau)
+- [ ] Minuteur de tour pour les joueurs trop lents
 
 ## Non-objectifs
 
 - Argent réel, crypto, cash-out
-- Comptes joueurs obligatoires
+- Comptes joueurs
 - Contenu < 18 ans

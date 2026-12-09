@@ -1,43 +1,37 @@
 # GAG — Gambling Alcool Games
 
-Jeu de soirée **casino + alcool** (blackjack, roulette, poker).  
-**18+ uniquement.** Aucun argent réel.
+Le casino de soirée où l’on mise des **gorgées**, pas de l’argent.
+La **télé** (Google TV) est la table, les **téléphones** sont les manettes.
+**18+ uniquement.** Aucun argent réel, aucun compte.
 
-## Démo
+## Comment on joue
 
-- GitHub Pages : https://kokokrk.github.io/GAG-Gambling-Alcool-Games/
-- Backend recommandé : **Supabase** (Auth + Postgres + Realtime) — voir [`docs/BACKEND.md`](docs/BACKEND.md)
-- Front prod conseillé : **Vercel** (env `VITE_SUPABASE_*`)
+1. Ouvrir GAG sur la télé (navigateur Google TV) : https://kokokrk.github.io/GAG-Gambling-Alcool-Games/?tv
+2. Chacun scanne le QR code affiché (ou ouvre GAG et tape le code), choisit un pseudo, confirme 18+.
+3. Le **chef de table** (👑, premier connecté) lance un jeu depuis son téléphone, ou avec la télécommande.
+4. On mise des gorgées sur son téléphone. **Perdu = tu bois ta mise. Gagné = tu distribues tes gains** en touchant le nom des autres.
 
-## Lancer
+Jeux : **Blackjack**, **Roulette**, **Poker Texas Hold’em** (cartes cachées sur le téléphone). Règles : [`docs/REGLES.md`](docs/REGLES.md).
+
+## Lancer en local
 
 ```bash
 npm install
-cp .env.example .env.local   # optionnel : comptes en ligne
-npm run dev
+npm run dev          # http://localhost:5173/?tv
+npm test
 ```
 
-## Économie GAG$
+Tester TV + téléphones sans Supabase : ouvrir `?tv&link=local` dans un onglet, puis `?join=CODE&link=local` dans d’autres onglets du même navigateur.
 
-- Solde **personnel** par joueur / compte : **500 GAG$**
-- Reset **1× / jour à minuit** (heure locale)
-- Boutique : skins, gorgées à offrir, paris, boosts
-- La barre du haut montre le portefeuille du joueur sélectionné (pas un total)
-
-## Parcours
-
-1. Age gate 18+
-2. Lobby local et/ou **Connexion** compte
-3. Tables (roulette type tapis EU + jetons colorés par joueur)
-4. Boutique GAG$
+Pour de vrais téléphones, la page doit être en **https** (chiffrement Web Crypto) et `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (clé publique) doivent être définis (`.env.local`, ou secrets GitHub pour le déploiement).
 
 ## Stack
 
-Vite · React · TypeScript · Zustand · Framer Motion · Supabase
+Vite · React 19 · TypeScript · Zustand · Supabase Realtime (Broadcast uniquement)
 
 ## Docs
 
-- [`docs/BACKEND.md`](docs/BACKEND.md)
-- [`docs/SECURITY.md`](docs/SECURITY.md)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - [`docs/REGLES.md`](docs/REGLES.md)
+- [`docs/SECURITY.md`](docs/SECURITY.md)
 - [`LEGAL.md`](LEGAL.md)

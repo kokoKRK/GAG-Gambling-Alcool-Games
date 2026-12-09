@@ -387,7 +387,7 @@ export function createPokerTable(options: PokerTableOptions): PokerTable {
   const startingChips = options.startingChips ?? 1000;
   const smallBlind = options.smallBlind ?? 10;
   const bigBlind = options.bigBlind ?? smallBlind * 2;
-  const chipsPerSip = options.chipsPerSip ?? 25;
+  const chipsPerSip = options.chipsPerSip ?? 1;
   if (!(smallBlind > 0) || bigBlind < smallBlind) throw new PokerError('Blindes invalides (0 < petite <= grosse).');
   if (!(chipsPerSip > 0)) throw new PokerError('chipsPerSip doit être > 0.');
 

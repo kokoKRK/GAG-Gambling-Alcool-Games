@@ -1,0 +1,42 @@
+.bet {
+  --h: 2.6rem;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  line-height: 1;
+  vertical-align: bottom;
+  animation: pour 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.xs {
+  --h: 1.5rem;
+}
+.sm {
+  --h: 2.1rem;
+}
+.lg {
+  --h: 3.6rem;
+}
+.mug {
+  height: var(--h);
+  width: auto;
+  filter: drop-shadow(0 0.15rem 0.25rem rgba(0, 0, 0, 0.6));
+}
+.n {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: calc(var(--h) * 0.72);
+  color: var(--amber-soft, #ffd0a0);
+  text-shadow: 0 0.1rem 0.4rem rgba(0, 0, 0, 0.7);
+  padding-bottom: calc(var(--h) * 0.06);
+}
+@keyframes pour {
+  from {
+    opacity: 0;
+    transform: translateY(-0.8rem) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

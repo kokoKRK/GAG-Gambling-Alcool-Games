@@ -1,0 +1,290 @@
+/*
+ * GAG — direction artistique « Sunset Coast » (originale) :
+ * fin de journée sur une côte tropicale, ciel lavande → rose → pêche,
+ * palmiers en ombres violettes, tours pastel, boutons ronds bonbon,
+ * capitales géométriques très espacées.
+ */
+:root {
+  --plum: #241438;
+  --night: #2a1a48;
+  --violet: #6b4f9a;
+  --lavender: #a58fd0;
+  --pink: #ff8fb1;
+  --pink-soft: #ffc2d6;
+  --peach: #ffc49a;
+  --cream: #fff4ec;
+  --cream-dim: #e9d3ea;
+  --teal: #1f6e78;
+  /* Rôles (noms historiques gardés pour tout le code) */
+  --asphalt: var(--plum);
+  --steel: #3b2a5e;
+  --dusk: #6b4f9a;
+  --amber: var(--pink);
+  --amber-soft: var(--peach);
+  --sodium: #ff7f9e;
+  --sepia: var(--cream);
+  --sepia-dim: var(--cream-dim);
+  --rust: #c8507a;
+  --neon: #ff5c8a;
+  --felt: #1f6e78;
+  --felt-deep: #134651;
+  --leather: #3a2360;
+  --red: #d9466b;
+  --black: #2a2036;
+  --green: #2e9a7a;
+  --danger: #ff6b8b;
+  --success: #8fe3c0;
+  --muted: #c7b3dc;
+  --panel: rgba(42, 24, 70, 0.72);
+  --panel-line: rgba(255, 194, 214, 0.28);
+  --brass: var(--amber);
+  --brass-soft: var(--amber-soft);
+  --ivory: var(--sepia);
+  --ink: var(--asphalt);
+
+  --font-display: 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
+  --font-body: 'Jost', system-ui, sans-serif;
+  /* Chiffres : gras, larges, chasse fixe, lisibles de loin sur la télé. */
+  --font-num: 'Barlow', 'Arial Black', system-ui, sans-serif;
+  --cut: 0rem;
+  --radius: 1.1rem;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: dark;
+  font-family: var(--font-body);
+  color: var(--sepia);
+  background: var(--plum);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+/* Ciel de fin de journée : lavande en haut, rose, horizon pêche, soleil bas à droite. */
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 74% 58%, rgba(255, 246, 214, 0.95) 0 2.2vw, rgba(255, 214, 170, 0.55) 4vw, rgba(255, 170, 160, 0.25) 14vw, transparent 30vw),
+    linear-gradient(180deg, #7d6aae 0%, #a57fc0 22%, #d98fbd 46%, #f4a6b0 62%, #ffc49a 76%, #b989c9 92%, #7a5aa6 100%);
+  background-attachment: fixed;
+}
+
+/* Voile violet bas d'écran pour la lisibilité, sans capter les clics. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  background: radial-gradient(ellipse 120% 100% at 50% 40%, transparent 60%, rgba(46, 22, 80, 0.45) 100%);
+}
+
+/* La TV : tout est en rem, la taille de base suit la largeur de l'écran. */
+html.tv {
+  font-size: clamp(13px, 1.05vw, 30px);
+  overflow: hidden;
+}
+html.tv body {
+  height: 100vh;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin: 0;
+  line-height: 1.05;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Coins coupés façon HUD de rue */
+.cut {
+  border-radius: var(--radius, 1.1rem);
+}
+
+.btn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 240, 248, 0.12);
+  box-shadow: inset 0 0 0 2px rgba(255, 194, 214, 0.55);
+  color: var(--cream);
+  padding: 0.7em 1.6em;
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: transform 160ms var(--ease), background 160ms, box-shadow 160ms, color 160ms;
+}
+.btn:hover:not(:disabled) {
+  background: rgba(255, 194, 214, 0.24);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* Bouton principal : pastille rose bonbon, texte prune. */
+.btn-primary {
+  background: linear-gradient(180deg, #ffc8da 0%, var(--pink) 100%);
+  box-shadow: 0 0.35rem 1.2rem rgba(255, 110, 160, 0.35);
+  color: #3b1640;
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffd8e5 0%, #ffa3c0 100%);
+}
+.btn-danger {
+  box-shadow: inset 0 0 0 2px rgba(255, 107, 139, 0.75);
+  color: #ffd0dc;
+}
+.btn-small {
+  padding: 0.4em 1.1em;
+  font-size: 0.85em;
+}
+
+/* Focus télécommande : très visible de loin. */
+:focus-visible {
+  outline: 3px solid var(--amber-soft);
+  outline-offset: 4px;
+}
+html.tv button:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--amber-soft), inset 0 0 1.2rem rgba(255, 176, 205, 0.45);
+  filter: brightness(1.2);
+  transform: scale(1.06);
+}
+
+.panel {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--panel-line), 0 1rem 3rem rgba(46, 18, 80, 0.35);
+  border-radius: var(--radius);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+/* Tapis de jeu : feutre lagon, bord lilas, surpiqûre rose. */
+.felt {
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 30%, rgba(255, 220, 200, 0.14), transparent 70%),
+    radial-gradient(ellipse 80% 70% at 50% 40%, #2a8590, transparent 80%),
+    linear-gradient(165deg, #23808a 0%, var(--felt) 45%, var(--felt-deep) 100%);
+  border: 0.7rem solid var(--leather);
+  box-shadow:
+    inset 0 0 0 0.18rem rgba(255, 194, 214, 0.25),
+    inset 0 0 0 0.32rem rgba(0, 0, 0, 0.25),
+    inset 0 0 6rem rgba(10, 30, 50, 0.5),
+    0 2rem 5rem rgba(46, 18, 80, 0.55);
+  position: relative;
+}
+.felt::before {
+  content: '';
+  position: absolute;
+  inset: 0.6rem;
+  border: 2px dashed rgba(255, 194, 214, 0.3);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.num {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+}
+
+.kicker {
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4em;
+  font-size: 0.8em;
+  color: var(--amber);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pulse-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 176, 205, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 0.6rem rgba(255, 176, 205, 0);
+  }
+}
+
+@keyframes flicker {
+  0%,
+  19%,
+  21%,
+  23%,
+  80%,
+  100% {
+    opacity: 1;
+  }
+  20%,
+  22%,
+  81% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-0.4rem) rotate(-1deg);
+  }
+  40%,
+  80% {
+    transform: translateX(0.4rem) rotate(1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
